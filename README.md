@@ -15,19 +15,19 @@ The application follows a client-server architecture where the React frontend co
 ## screenshot
 
 ## 👤Login
-<img width="1865" height="967" alt="Screenshot 2026-07-02 073434" src="https://github.com/user-attachments/assets/f5ce3bfe-547a-4139-b3bb-7182852a9a66" />
+<img width="1737" height="966" alt="image" src="https://github.com/user-attachments/assets/e3f857ed-5348-4eb9-bdae-5cb81568be37" />
 
 ## 📝Register
-<img width="1866" height="967" alt="Screenshot 2026-07-02 073459" src="https://github.com/user-attachments/assets/1135b1f4-ce2f-451e-9b65-4e8d2b5a9410" />
+<img width="1747" height="968" alt="image" src="https://github.com/user-attachments/assets/1ba5872f-6760-41a2-9416-9e8bb5ff7f97" />
 
 ## 📊Dashboard
-<img width="1833" height="963" alt="Screenshot 2026-07-02 073601" src="https://github.com/user-attachments/assets/d59b3e3b-344d-4042-ab26-030d161596bf" />
+<img width="1763" height="970" alt="image" src="https://github.com/user-attachments/assets/a5785e3a-428f-4292-ad3c-7df6ab986b18" />
 
 ## 📋View Task
-<img width="1813" height="962" alt="Screenshot 2026-07-02 073734" src="https://github.com/user-attachments/assets/e61eba30-e5d3-4f22-addb-ce57e790e84c" />
+<img width="1713" height="963" alt="image" src="https://github.com/user-attachments/assets/79fae946-535d-43a2-b041-327e84e01819" />
 
 ## ➕New Task
-<img width="1807" height="967" alt="Screenshot 2026-07-02 073649" src="https://github.com/user-attachments/assets/d69946af-2b8c-4d95-8c64-4714d1f160dc" />
+<img width="1728" height="962" alt="image" src="https://github.com/user-attachments/assets/11779278-eccf-44da-8e5f-a13632fb3866" />
 
 ## ✨ Features
 
