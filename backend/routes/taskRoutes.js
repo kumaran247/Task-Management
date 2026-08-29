@@ -6,6 +6,7 @@ const {
   getTaskById,
   createTask,
   updateTask,
+  addComment,
   deleteTask
 } = require('../controllers/taskController');
 
@@ -16,6 +17,7 @@ router.get('/', getAllTasks);
 router.get('/:id', getTaskById);
 router.post('/', createTask);
 router.put('/:id', updateTask);
+router.post('/:id/comments', addComment);
 router.delete('/:id', deleteTask);
 
 module.exports = router;

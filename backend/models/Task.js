@@ -23,6 +23,29 @@ const taskSchema = new mongoose.Schema({
   dueDate: {
     type: Date
   },
+  project: {
+    type: String,
+    trim: true,
+    default: 'General'
+  },
+  tags: [{
+    type: String,
+    trim: true
+  }],
+  estimatedTime: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  comments: [{
+    user: { type: String, required: true },
+    text: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+  }],
+  activities: [{
+    text: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+  }],
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
