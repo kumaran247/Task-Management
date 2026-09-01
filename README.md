@@ -59,32 +59,33 @@ Built with modern MERN architecture, TaskFlow delivers lightning-fast UI respons
 
 ## 📸 Screenshots & UI Tour
 
-<div align="center">
-
 ### 📊 Modern Dashboard & Productivity Metrics
-<img width="100%" alt="TaskFlow Dashboard" src="https://github.com/user-attachments/assets/a5785e3a-428f-4292-ad3c-7df6ab986b18" />
+![TaskFlow Dashboard](./screenshots/dashboard.png)
+
+---
+
+### 📌 Interactive Kanban Board
+![TaskFlow Kanban Board](./screenshots/kanban.png)
 
 ---
 
 ### 👤 Secure Login & Authentication
-<img width="100%" alt="TaskFlow Login" src="https://github.com/user-attachments/assets/e3f857ed-5348-4eb9-bdae-5cb81568be37" />
+![TaskFlow Login](./screenshots/login.png)
 
 ---
 
 ### 📝 User Registration
-<img width="100%" alt="TaskFlow Register" src="https://github.com/user-attachments/assets/1ba5872f-6760-41a2-9416-9e8bb5ff7f97" />
+![TaskFlow Register](./screenshots/register.png)
 
 ---
 
 ### 📋 Detailed Task Inspector & Activity Timeline
-<img width="100%" alt="Task Details Page" src="https://github.com/user-attachments/assets/79fae946-535d-43a2-b041-327e84e01819" />
+![Task Details Page](./screenshots/task_details.png)
 
 ---
 
-### ➕ Task Creation & Milestone Builder Modal
-<img width="100%" alt="Task Creation Modal" src="https://github.com/user-attachments/assets/11779278-eccf-44da-8e5f-a13632fb3866" />
-
-</div>
+### 🌐 Public Landing Page
+![TaskFlow Landing Page](./screenshots/landing.png)
 
 ---
 
