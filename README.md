@@ -332,10 +332,12 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more informa
 
 ---
 
-## 👨‍💻 Author & Acknowledgements
+## 👨‍💻 Author 
 
-**Kumaran**
-- GitHub: [@kumaran247](https://github.com/kumaran247)
-- Repository: [Task-Management](https://github.com/kumaran247/Task-Management)
+Kumaran R T
+
+GitHub: https://github.com/kumaran247
+
+Linked In: https://www.linkedin.com/in/kumaran24/
 
 ⭐️ *If you found this project helpful, please give it a star on GitHub!*
