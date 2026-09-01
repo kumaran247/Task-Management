@@ -14,9 +14,7 @@
   </p>
 
   <p>
-    <a href="https://kumaran247.github.io/Task-Management/"><strong>🔗 Live Demo »</strong></a> ·
-    <a href="https://github.com/kumaran247/Task-Management/issues/new">Report Bug</a> ·
-    <a href="https://github.com/kumaran247/Task-Management/issues/new">Request Feature</a>
+    <a href="https://kumaran247.github.io/Task-Management/"><strong>🔗 Live Demo »</strong></a> 
   </p>
 
 </div>
@@ -340,4 +338,4 @@ GitHub: https://github.com/kumaran247
 
 Linked In: https://www.linkedin.com/in/kumaran24/
 
-⭐️ *If you found this project helpful, please give it a star on GitHub!*
+⭐️ <Strong>*If you found this project helpful, please give it a star on GitHub!*</Strong>
