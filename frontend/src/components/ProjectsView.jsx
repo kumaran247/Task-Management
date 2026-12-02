@@ -51,10 +51,10 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-800 dark:text-slate-100">
+          <h2 className="text-xl font-extrabold text-slate-800">
             Workspace Projects
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Organize tasks into structured projects with milestone progress tracking.
           </p>
         </div>
@@ -76,7 +76,7 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
           return (
             <div
               key={proj.name}
-              className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 shadow-sm hover:shadow-md transition space-y-5"
+              className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm hover:shadow-md transition space-y-5"
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center space-x-3.5">
@@ -84,16 +84,16 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
                     {proj.icon}
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                    <h3 className="text-base font-bold text-slate-800">
                       {proj.name}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
                       {proj.description}
                     </p>
                   </div>
                 </div>
 
-                <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-stone-100 text-slate-700">
                   {stats.total} task{stats.total !== 1 ? 's' : ''}
                 </span>
               </div>
@@ -101,15 +101,15 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
               {/* Progress Bar */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">
+                  <span className="font-semibold text-slate-600">
                     Project Progress
                   </span>
-                  <span className="font-extrabold text-[#E44332] dark:text-[#F87171]">
+                  <span className="font-extrabold text-[#E44332]">
                     {stats.percent}%
                   </span>
                 </div>
 
-                <div className="w-full h-3 bg-stone-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div className="w-full h-3 bg-stone-100 rounded-full overflow-hidden">
                   <div
                     className={`h-full bg-gradient-to-r ${proj.color} rounded-full transition-all duration-500`}
                     style={{ width: `${stats.percent}%` }}
@@ -118,8 +118,8 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
               </div>
 
               {/* Stats badges & action buttons */}
-              <div className="flex items-center justify-between pt-3 border-t border-stone-100 dark:border-slate-800 text-xs">
-                <div className="flex items-center space-x-3 text-slate-500 dark:text-slate-400 font-medium">
+              <div className="flex items-center justify-between pt-3 border-t border-stone-100 text-xs">
+                <div className="flex items-center space-x-3 text-slate-500 font-medium">
                   <span>✓ {stats.completed} Done</span>
                   <span>⚡ {stats.inProgress} Active</span>
                   <span>⏳ {stats.pending} Todo</span>
@@ -128,13 +128,13 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
                 <div className="flex items-center space-x-2">
                   <button
                     onClick={() => onNewTaskWithProject(proj.name)}
-                    className="text-slate-500 dark:text-slate-400 hover:text-[#E44332] dark:hover:text-[#F87171] font-semibold text-xs px-2.5 py-1 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 transition"
+                    className="text-slate-500 hover:text-[#E44332] font-semibold text-xs px-2.5 py-1 rounded-lg hover:bg-stone-100 transition"
                   >
                     + Add Task
                   </button>
                   <button
                     onClick={() => onSelectProject(proj.name)}
-                    className="bg-[#FFF0ED] dark:bg-[#42100C]/50 text-[#E44332] dark:text-[#F87171] font-bold text-xs px-3 py-1.5 rounded-lg border border-[#E44332]/30 hover:bg-[#FFE1DF] transition"
+                    className="bg-[#FFF0ED] text-[#E44332] font-bold text-xs px-3 py-1.5 rounded-lg border border-[#E44332]/30 hover:bg-[#FFE1DF] transition"
                   >
                     View Tasks →
                   </button>
@@ -148,13 +148,13 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
       {/* New Project Modal */}
       {showNewModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-stone-200 dark:border-slate-800 p-6 max-w-md w-full animate-in fade-in zoom-in-95 duration-150">
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 p-6 max-w-md w-full animate-in fade-in zoom-in-95 duration-150">
+            <h3 className="text-lg font-bold text-slate-800 mb-4">
               Create New Project
             </h3>
             <form onSubmit={handleCreateProject} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Project Name
                 </label>
                 <input
@@ -162,7 +162,7 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
                   placeholder="e.g. AI Recommendation Engine"
                   value={newProjectName}
                   onChange={(e) => setNewProjectName(e.target.value)}
-                  className="w-full px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
+                  className="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
                   required
                 />
               </div>
@@ -171,7 +171,7 @@ const ProjectsView = ({ tasks, onSelectProject, onNewTaskWithProject }) => {
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-stone-100"
                 >
                   Cancel
                 </button>

@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { taskAPI } from '../services/api';
+import { getUserIdentityKey, readUserTasks, writeUserTasks } from '../utils/taskStorage';
 import Sidebar from '../components/Sidebar';
 import TopNavbar from '../components/TopNavbar';
 import TaskCard from '../components/TaskCard';
@@ -34,69 +34,82 @@ const Dashboard = () => {
   const [formDefaultDate, setFormDefaultDate] = useState('');
   const [formDefaultProject, setFormDefaultProject] = useState('General');
 
+  const [avatarError, setAvatarError] = useState(false);
+
   const { user, isAuthenticated, logout } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const activeUserKey = getUserIdentityKey(user);
+  const activeUserKeyRef = useRef(activeUserKey);
+  activeUserKeyRef.current = activeUserKey;
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      navigate('/login');
+    if (!isAuthenticated || !activeUserKey) {
+      setTasks([]);
+      setLoading(false);
+      navigate('/login', { replace: true });
       return;
     }
-    fetchTasks();
-  }, [isAuthenticated, user?.id, user?._id, user?.email, navigate]);
 
-  const getStorageKey = (currentUser = user) => {
-    const userIdentifier = currentUser?.id || currentUser?._id || currentUser?.email || 'guest';
-    return `taskflow_tasks_${userIdentifier}`;
-  };
+    // Reset transient UI state immediately when active account changes
+    setTasks([]);
+    setLoading(true);
+    setAvatarError(false);
+    setEditingTask(null);
+    setShowForm(false);
+    fetchTasks(user, activeUserKey);
+  }, [isAuthenticated, activeUserKey, navigate]);
 
-  const getStoredTasks = (currentUser = user) => {
-    try {
-      const key = getStorageKey(currentUser);
-      const stored = localStorage.getItem(key);
-      if (stored) return JSON.parse(stored);
-    } catch {}
-    return [];
-  };
+  const fetchTasks = async (targetUser = user, targetKey = activeUserKey) => {
+    if (!targetKey) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
 
-  const saveStoredTasks = (newTasks, currentUser = user) => {
-    try {
-      const key = getStorageKey(currentUser);
-      localStorage.setItem(key, JSON.stringify(newTasks));
-    } catch {}
-  };
+    // Firebase Google sessions store tasks strictly per Firebase UID (not Express JWT backend)
+    if (targetUser?.provider === 'google') {
+      const local = readUserTasks(targetUser);
+      if (activeUserKeyRef.current !== targetKey) return;
+      setTasks(local);
+      setLoading(false);
+      return;
+    }
 
-  const fetchTasks = async () => {
     try {
       const response = await taskAPI.getAll();
+      if (activeUserKeyRef.current !== targetKey) return;
       if (response?.data && Array.isArray(response.data)) {
         setTasks(response.data);
-        saveStoredTasks(response.data);
+        writeUserTasks(targetUser, response.data);
       } else {
-        const local = getStoredTasks();
-        setTasks(local);
+        setTasks(readUserTasks(targetUser));
       }
       setLoading(false);
     } catch (error) {
+      if (activeUserKeyRef.current !== targetKey) return;
       console.warn('Backend API offline, utilizing persistent local storage:', error);
-      const local = getStoredTasks();
-      setTasks(local);
+      setTasks(readUserTasks(targetUser));
       setLoading(false);
     }
   };
 
   const handleCreateTask = async (taskData) => {
+    const targetUser = user;
+    const targetKey = activeUserKey;
+    if (!targetKey) return;
     try {
       let createdTask = null;
-      try {
-        const res = await taskAPI.create(taskData);
-        if (res?.data) {
-          createdTask = res.data;
+      if (targetUser?.provider !== 'google') {
+        try {
+          const res = await taskAPI.create(taskData);
+          if (res?.data) {
+            createdTask = res.data;
+          }
+        } catch (err) {
+          console.warn('API sync fallback:', err);
         }
-      } catch (err) {
-        console.warn('API sync fallback:', err);
       }
+      if (activeUserKeyRef.current !== targetKey) return;
       const newTask = createdTask || {
         _id: 'task-' + Date.now(),
         ...taskData,
@@ -104,7 +117,7 @@ const Dashboard = () => {
       };
       setTasks((prev) => {
         const updated = [newTask, ...prev.filter((t) => t._id !== newTask._id)];
-        saveStoredTasks(updated);
+        writeUserTasks(targetUser, updated);
         return updated;
       });
       setShowForm(false);
@@ -114,21 +127,28 @@ const Dashboard = () => {
   };
 
   const handleUpdateTask = async (taskData) => {
+    const targetUser = user;
+    const targetKey = activeUserKey;
+    const targetTaskId = editingTask?._id;
+    if (!targetKey || !targetTaskId) return;
     try {
       let updatedTask = null;
-      try {
-        const res = await taskAPI.update(editingTask._id, taskData);
-        if (res?.data) {
-          updatedTask = res.data;
+      if (targetUser?.provider !== 'google') {
+        try {
+          const res = await taskAPI.update(targetTaskId, taskData);
+          if (res?.data) {
+            updatedTask = res.data;
+          }
+        } catch (err) {
+          console.warn('API sync fallback:', err);
         }
-      } catch (err) {
-        console.warn('API sync fallback:', err);
       }
+      if (activeUserKeyRef.current !== targetKey) return;
       setTasks((prev) => {
         const updated = prev.map((t) =>
-          t._id === editingTask._id ? (updatedTask || { ...t, ...taskData }) : t
+          t._id === targetTaskId ? (updatedTask || { ...t, ...taskData }) : t
         );
-        saveStoredTasks(updated);
+        writeUserTasks(targetUser, updated);
         return updated;
       });
       setEditingTask(null);
@@ -139,21 +159,27 @@ const Dashboard = () => {
   };
 
   const handleStatusChange = async (taskId, newStatus) => {
+    const targetUser = user;
+    const targetKey = activeUserKey;
+    if (!targetKey) return;
     try {
       let updatedTask = null;
-      try {
-        const res = await taskAPI.update(taskId, { status: newStatus });
-        if (res?.data) {
-          updatedTask = res.data;
+      if (targetUser?.provider !== 'google') {
+        try {
+          const res = await taskAPI.update(taskId, { status: newStatus });
+          if (res?.data) {
+            updatedTask = res.data;
+          }
+        } catch (err) {
+          console.warn('API sync fallback:', err);
         }
-      } catch (err) {
-        console.warn('API sync fallback:', err);
       }
+      if (activeUserKeyRef.current !== targetKey) return;
       setTasks((prev) => {
         const updated = prev.map((t) =>
           t._id === taskId ? (updatedTask || { ...t, status: newStatus }) : t
         );
-        saveStoredTasks(updated);
+        writeUserTasks(targetUser, updated);
         return updated;
       });
     } catch (error) {
@@ -162,16 +188,22 @@ const Dashboard = () => {
   };
 
   const handleDeleteTask = async (taskId) => {
+    const targetUser = user;
+    const targetKey = activeUserKey;
+    if (!targetKey) return;
     if (window.confirm('Are you sure you want to delete this task?')) {
       try {
-        try {
-          await taskAPI.delete(taskId);
-        } catch (err) {
-          console.warn('API sync fallback:', err);
+        if (targetUser?.provider !== 'google') {
+          try {
+            await taskAPI.delete(taskId);
+          } catch (err) {
+            console.warn('API sync fallback:', err);
+          }
         }
+        if (activeUserKeyRef.current !== targetKey) return;
         setTasks((prev) => {
           const updated = prev.filter((t) => t._id !== taskId);
-          saveStoredTasks(updated);
+          writeUserTasks(targetUser, updated);
           return updated;
         });
       } catch (error) {
@@ -181,26 +213,32 @@ const Dashboard = () => {
   };
 
   const handleAddMultipleTasks = async (tasksArray) => {
+    const targetUser = user;
+    const targetKey = activeUserKey;
+    if (!targetKey) return;
     try {
       const addedTasks = [];
       for (let i = 0; i < tasksArray.length; i++) {
         const t = tasksArray[i];
         let syncedTask = null;
-        try {
-          const res = await taskAPI.create(t);
-          if (res?.data) {
-            syncedTask = res.data;
-          }
-        } catch {}
+        if (targetUser?.provider !== 'google') {
+          try {
+            const res = await taskAPI.create(t);
+            if (res?.data) {
+              syncedTask = res.data;
+            }
+          } catch {}
+        }
         addedTasks.push(syncedTask || {
           _id: 'task-ai-' + Date.now() + '-' + i,
           ...t,
           createdAt: new Date().toISOString(),
         });
       }
+      if (activeUserKeyRef.current !== targetKey) return;
       setTasks((prev) => {
         const updated = [...addedTasks, ...prev];
-        saveStoredTasks(updated);
+        writeUserTasks(targetUser, updated);
         return updated;
       });
     } catch (error) {
@@ -270,8 +308,8 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <div className="flex items-center space-x-3 text-slate-600 dark:text-slate-400">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="flex items-center space-x-3 text-slate-600">
           <span className="animate-spin text-2xl">⚡</span>
           <span className="text-sm font-bold">Loading TaskFlow workspace...</span>
         </div>
@@ -280,7 +318,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors duration-200">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex transition-colors duration-200">
       {/* 1. Sidebar */}
       <Sidebar
         currentTab={currentTab}
@@ -312,17 +350,17 @@ const Dashboard = () => {
               {/* Greeting & Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Good day, {user?.name || 'Kumaran'} 👋
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    Good day, {user?.displayName || user?.name || 'User'} 👋
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
                     Here is an overview of your productivity metrics and active milestones.
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
                     onClick={() => setCurrentTab('kanban')}
-                    className="px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                    className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-100 transition"
                   >
                     📌 Kanban View
                   </button>
@@ -331,7 +369,7 @@ const Dashboard = () => {
 
               {/* Overdue Alert Banner */}
               {overdueTasks.length > 0 && (
-                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center space-x-3">
                     <span className="text-2xl">⚠️</span>
                     <div>
@@ -358,37 +396,37 @@ const Dashboard = () => {
 
               {/* Stats Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Tasks</span>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-800 dark:text-slate-100 mt-1">{stats.total}</div>
-                  <div className="text-xs text-[#E44332] dark:text-[#F87171] mt-2 font-medium">Active items</div>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">{stats.total}</div>
+                  <div className="text-xs text-[#E44332] mt-2 font-medium">Active items</div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pending</span>
                   <div className="text-2xl sm:text-3xl font-extrabold text-amber-500 mt-1">{stats.pending}</div>
-                  <div className="text-xs text-amber-600 dark:text-amber-400 mt-2 font-medium">To be started</div>
+                  <div className="text-xs text-amber-600 mt-2 font-medium">To be started</div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">In Progress</span>
                   <div className="text-2xl sm:text-3xl font-extrabold text-[#E44332] mt-1">{stats.inProgress}</div>
-                  <div className="text-xs text-[#E44332] dark:text-[#F87171] mt-2 font-medium">Under active work</div>
+                  <div className="text-xs text-[#E44332] mt-2 font-medium">Under active work</div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Completed</span>
                   <div className="text-2xl sm:text-3xl font-extrabold text-emerald-500 mt-1">{stats.completed}</div>
-                  <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-2 font-medium">Finished milestones</div>
+                  <div className="text-xs text-emerald-600 mt-2 font-medium">Finished milestones</div>
                 </div>
               </div>
 
               {/* Visual Status Pie / Donut Chart Card */}
               {stats.total > 0 && (
-                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center space-x-2">
+                      <h3 className="text-base font-bold text-slate-800 flex items-center space-x-2">
                         <span>🥧</span>
                         <span>Status Distribution & Capacity</span>
                       </h3>
@@ -396,7 +434,7 @@ const Dashboard = () => {
                     </div>
                     <button
                       onClick={() => setCurrentTab('analytics')}
-                      className="text-xs font-bold text-[#E44332] dark:text-[#F87171] hover:underline"
+                      className="text-xs font-bold text-[#E44332] hover:underline"
                     >
                       Full Analytics →
                     </button>
@@ -417,21 +455,21 @@ const Dashboard = () => {
 
                     {/* Quick Metric Pills */}
                     <div className="space-y-3 w-full sm:w-64 text-xs font-medium">
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                        <span className="text-emerald-700 dark:text-emerald-300">Completion Rate</span>
-                        <strong className="text-emerald-700 dark:text-emerald-300 font-bold">
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <span className="text-emerald-700">Completion Rate</span>
+                        <strong className="text-emerald-700 font-bold">
                           {stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0}%
                         </strong>
                       </div>
 
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FFF0ED] dark:bg-[#42100C]/50 border border-[#E44332]/30">
-                        <span className="text-[#E44332] dark:text-[#F87171]">In Progress</span>
-                        <strong className="text-[#E44332] dark:text-[#F87171] font-bold">{stats.inProgress} tasks</strong>
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FFF0ED] border border-[#E44332]/30">
+                        <span className="text-[#E44332]">In Progress</span>
+                        <strong className="text-[#E44332] font-bold">{stats.inProgress} tasks</strong>
                       </div>
 
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
-                        <span className="text-amber-700 dark:text-amber-300">Pending Backlog</span>
-                        <strong className="text-amber-700 dark:text-amber-300 font-bold">{stats.pending} tasks</strong>
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                        <span className="text-amber-700">Pending Backlog</span>
+                        <strong className="text-amber-700 font-bold">{stats.pending} tasks</strong>
                       </div>
                     </div>
                   </div>
@@ -441,21 +479,21 @@ const Dashboard = () => {
               {/* Recent Tasks List */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                  <h3 className="text-base font-bold text-slate-800">
                     Recent Workspace Tasks
                   </h3>
                   <button
                     onClick={() => setCurrentTab('tasks')}
-                    className="text-xs text-[#E44332] dark:text-[#F87171] font-semibold hover:underline"
+                    className="text-xs text-[#E44332] font-semibold hover:underline"
                   >
                     View all ({tasks.length}) →
                   </button>
                 </div>
 
                 {tasks.length === 0 ? (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
                     <span className="text-3xl block">🚀</span>
-                    <h4 className="text-base font-bold text-slate-800 dark:text-slate-200">No tasks in your workspace yet</h4>
+                    <h4 className="text-base font-bold text-slate-800">No tasks in your workspace yet</h4>
                     <p className="text-xs text-slate-400 max-w-sm mx-auto">
                       Create your first task or use the TaskFlow AI Assistant to automatically break down a project goal.
                     </p>
@@ -468,7 +506,7 @@ const Dashboard = () => {
                       </button>
                       <button
                         onClick={() => setCurrentTab('ai')}
-                        className="px-4 py-2 bg-[#FFF0ED] dark:bg-[#42100C]/60 text-[#E44332] dark:text-[#F87171] border border-[#E44332]/30 text-xs font-bold rounded-xl"
+                        className="px-4 py-2 bg-[#FFF0ED] text-[#E44332] border border-[#E44332]/30 text-xs font-bold rounded-xl"
                       >
                         🤖 Ask AI Assistant
                       </button>
@@ -496,7 +534,7 @@ const Dashboard = () => {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                  <h1 className="text-2xl font-extrabold text-slate-900">
                     My Tasks
                   </h1>
                   <p className="text-xs text-slate-400">
@@ -513,14 +551,14 @@ const Dashboard = () => {
               </div>
 
               {/* Filters Bar */}
-              <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Status</label>
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
                     >
                       <option value="All">All Statuses</option>
                       <option value="Pending">Pending</option>
@@ -534,7 +572,7 @@ const Dashboard = () => {
                     <select
                       value={priorityFilter}
                       onChange={(e) => setPriorityFilter(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
                     >
                       <option value="All">All Priorities</option>
                       <option value="High">High</option>
@@ -548,7 +586,7 @@ const Dashboard = () => {
                     <select
                       value={selectedProject}
                       onChange={(e) => setSelectedProject(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
                     >
                       <option value="All">All Projects</option>
                       <option value="General">General</option>
@@ -564,7 +602,7 @@ const Dashboard = () => {
                     <select
                       value={selectedTag}
                       onChange={(e) => setSelectedTag(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
                     >
                       <option value="All">All Tags</option>
                       {allTags.map((tag) => (
@@ -576,7 +614,7 @@ const Dashboard = () => {
 
                 {/* Reset Filters */}
                 {(statusFilter !== 'All' || priorityFilter !== 'All' || selectedProject !== 'All' || selectedTag !== 'All' || searchTerm) && (
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
                     <span className="text-slate-400">
                       Showing {filteredTasks.length} of {tasks.length} tasks
                     </span>
@@ -588,7 +626,7 @@ const Dashboard = () => {
                         setSelectedTag('All');
                         setSearchTerm('');
                       }}
-                      className="text-[#E44332] dark:text-[#F87171] hover:underline font-semibold"
+                      className="text-[#E44332] hover:underline font-semibold"
                     >
                       Reset all filters
                     </button>
@@ -598,7 +636,7 @@ const Dashboard = () => {
 
               {/* Task Grid */}
               {filteredTasks.length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-800 text-slate-400">
+                <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-400">
                   No matching tasks found. Adjust your search or filters.
                 </div>
               ) : (
@@ -633,7 +671,7 @@ const Dashboard = () => {
           {currentTab === 'kanban' && (
             <div className="space-y-4">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                <h1 className="text-2xl font-extrabold text-slate-900">
                   Kanban Board
                 </h1>
                 <p className="text-xs text-slate-400">
@@ -656,7 +694,7 @@ const Dashboard = () => {
           {currentTab === 'calendar' && (
             <div className="space-y-4">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                <h1 className="text-2xl font-extrabold text-slate-900">
                   Calendar Schedule
                 </h1>
                 <p className="text-xs text-slate-400">
@@ -677,7 +715,7 @@ const Dashboard = () => {
           {currentTab === 'analytics' && (
             <div className="space-y-4">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                <h1 className="text-2xl font-extrabold text-slate-900">
                   Productivity Analytics
                 </h1>
                 <p className="text-xs text-slate-400">
@@ -701,7 +739,7 @@ const Dashboard = () => {
           {currentTab === 'profile' && (
             <div className="max-w-2xl mx-auto space-y-6">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                <h1 className="text-2xl font-extrabold text-slate-900">
                   User Profile & Workspace Settings
                 </h1>
                 <p className="text-xs text-slate-400">
@@ -709,60 +747,69 @@ const Dashboard = () => {
                 </p>
               </div>
 
-              <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+              <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
                 <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#E44332] via-[#DC2626] to-amber-500 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg">
-                    {user?.name ? user.name.charAt(0).toUpperCase() : 'K'}
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#E44332] via-[#DC2626] to-amber-500 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg overflow-hidden shrink-0">
+                    {(user?.photoURL || user?.avatar) && !avatarError ? (
+                      <img
+                        src={user?.photoURL || user?.avatar}
+                        alt={user?.displayName || user?.name || 'User'}
+                        referrerPolicy="no-referrer"
+                        onError={() => setAvatarError(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      (user?.displayName || user?.name || 'U').charAt(0).toUpperCase()
+                    )}
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                      {user?.name || 'Kumaran'}
+                    <h3 className="text-lg font-bold text-slate-900">
+                      {user?.displayName || user?.name || 'User'}
                     </h3>
-                    <p className="text-xs text-slate-400">{user?.email || 'kumaran@gmail.com'}</p>
-                    <span className="inline-block mt-1 text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-100 dark:bg-red-950/60 text-[#E44332] dark:text-red-300">
-                      Productivity Score: 88%
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
-                    <span className="text-xs text-slate-400">Tasks Completed</span>
-                    <div className="text-xl font-bold text-slate-800 dark:text-slate-200 mt-1">{stats.completed}</div>
-                  </div>
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
-                    <span className="text-xs text-slate-400">Active Tasks</span>
-                    <div className="text-xl font-bold text-[#E44332] dark:text-[#F87171] mt-1">{stats.inProgress + stats.pending}</div>
-                  </div>
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
-                    <span className="text-xs text-slate-400">Projects</span>
-                    <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1">4</div>
-                  </div>
-                </div>
-
-
-                <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block">Appearance Theme</span>
-                      <span className="text-xs text-slate-400">Choose between dark mode and light mode interface</span>
+                    <p className="text-xs text-slate-400">{user?.email || ''}</p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <span className="inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-100 text-[#E44332]">
+                        Productivity Score: 88%
+                      </span>
+                      {user?.provider === 'google' && (
+                        <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Google Account
+                        </span>
+                      )}
                     </div>
-                    <button
-                      onClick={toggleTheme}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition"
-                    >
-                      {isDark ? '☀️ Switch to Light' : '🌙 Switch to Dark'}
-                    </button>
+                    {user?.uid && (
+                      <p className="text-[11px] text-slate-400 mt-1 font-mono">
+                        UID: {user.uid}
+                      </p>
+                    )}
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100 text-center">
+                  <div className="p-3 bg-slate-50 rounded-xl">
+                    <span className="text-xs text-slate-400">Tasks Completed</span>
+                    <div className="text-xl font-bold text-slate-800 mt-1">{stats.completed}</div>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl">
+                    <span className="text-xs text-slate-400">Active Tasks</span>
+                    <div className="text-xl font-bold text-[#E44332] mt-1">{stats.inProgress + stats.pending}</div>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl">
+                    <span className="text-xs text-slate-400">Projects</span>
+                    <div className="text-xl font-bold text-amber-600 mt-1">4</div>
+                  </div>
+                </div>
+
+
+                <div className="space-y-3 pt-4 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
                     <div>
                       <span className="text-sm font-bold text-rose-600 block">Sign Out</span>
                       <span className="text-xs text-slate-400">Log out of your current session on this device</span>
                     </div>
                     <button
                       onClick={logout}
-                      className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 hover:bg-rose-100 text-xs font-bold border border-rose-200 dark:border-rose-800 transition"
+                      className="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition"
                     >
                       Logout
                     </button>
@@ -777,9 +824,9 @@ const Dashboard = () => {
       {/* Task Creation & Editing Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-bold text-slate-900">
                 {editingTask ? 'Edit Task' : 'Create New Task'}
               </h2>
               <button
@@ -787,7 +834,7 @@ const Dashboard = () => {
                   setShowForm(false);
                   setEditingTask(null);
                 }}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg text-sm"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg text-sm"
               >
                 ✕
               </button>

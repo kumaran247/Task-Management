@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import AuthBackground from '../components/AuthBackground';
-import { triggerGoogleOAuth } from '../utils/googleOAuth';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -16,8 +14,7 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { register, googleLogin } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
+  const { register, loginWithGoogle, authError, clearAuthError } = useAuth();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -30,12 +27,13 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    clearAuthError();
     setLoading(true);
 
     const result = await register(formData.name, formData.email, formData.password);
     setLoading(false);
     if (result.success) {
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } else {
       setError(result.error || 'Failed to create account. Please try again.');
     }
@@ -43,45 +41,37 @@ const Register = () => {
 
   const handleGoogleOAuthRegister = async () => {
     setError('');
+    clearAuthError();
     setGoogleLoading(true);
     try {
-      // Trigger actual Google OAuth flow
-      const profile = await triggerGoogleOAuth();
-      if (profile) {
-        const result = await googleLogin(profile);
-        if (result.success) {
-          navigate('/dashboard');
-        } else {
-          setError(result.error || 'Google registration failed.');
-        }
+      const result = await loginWithGoogle();
+      if (result?.redirecting) {
+        return;
+      }
+      if (result?.success) {
+        navigate('/dashboard', { replace: true });
+      } else if (result?.cancelled) {
+        setError(result.error || 'Google sign-in was cancelled.');
+      } else {
+        setError(result?.error || 'Google registration failed.');
       }
     } catch (err) {
-      setError(err?.message || 'Google OAuth failed. Please try again.');
+      setError(err?.message || 'Google authentication failed. Please try again.');
     } finally {
       setGoogleLoading(false);
     }
   };
+
+  const displayError = error || authError;
 
   return (
     <div className="relative min-h-screen flex flex-col justify-between items-center py-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300 overflow-x-hidden">
       {/* 1. Modern Clean Background with Side Illustrations */}
       <AuthBackground />
 
-      {/* 2. Top Right Day / Night Dial Switcher */}
-      <div className="w-full max-w-7xl flex justify-end z-20">
-        <button
-          onClick={toggleTheme}
-          className="group flex items-center space-x-2 px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-stone-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 shadow-sm hover:shadow-md hover:scale-105 transition-all duration-200 text-xs font-semibold"
-          title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-        >
-          <span>{isDark ? '☀️' : '🌙'}</span>
-          <span>{isDark ? 'Light' : 'Dark'}</span>
-        </button>
-      </div>
-
-      {/* 3. Centered Main Register Card */}
+      {/* 2. Centered Main Register Card */}
       <div className="relative z-10 w-full max-w-[430px] my-auto">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-[0_10px_40px_-15px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.6)] p-8 sm:p-9 transition-all duration-200">
+        <div className="bg-white rounded-2xl border border-stone-200/90 shadow-[0_10px_40px_-15px_rgba(0,0,0,0.08)] p-8 sm:p-9 transition-all duration-200">
           
           {/* Header Brand Logo */}
           <div className="flex flex-col items-center text-center space-y-2 mb-6">
@@ -89,21 +79,21 @@ const Register = () => {
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#E44332] via-[#DC2626] to-[#C53123] flex items-center justify-center text-white font-extrabold text-lg shadow-md shadow-[#E44332]/30 group-hover:scale-105 transition-transform duration-200">
                 T
               </div>
-              <span className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#E44332] via-[#D33E31] to-[#991B1B] dark:from-[#F87171] dark:via-[#EF4444] dark:to-[#FCA5A5] bg-clip-text text-transparent">
+              <span className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#E44332] via-[#D33E31] to-[#991B1B] bg-clip-text text-transparent">
                 TaskFlow
               </span>
             </Link>
 
-            <h1 className="text-base font-bold text-slate-800 dark:text-slate-100 pt-2">
+            <h1 className="text-base font-bold text-slate-800 pt-2">
               Sign up for your account
             </h1>
           </div>
 
           {/* Error Notice */}
-          {error && (
-            <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-[#E44332] dark:text-rose-300 px-3.5 py-2.5 rounded-xl text-xs font-semibold mb-4 flex items-center space-x-2 animate-shake">
+          {displayError && (
+            <div className="bg-rose-50 border border-rose-200 text-[#E44332] px-3.5 py-2.5 rounded-xl text-xs font-semibold mb-4 flex items-center space-x-2 animate-shake">
               <span>⚠️</span>
-              <span className="flex-1">{error}</span>
+              <span className="flex-1">{displayError}</span>
             </div>
           )}
 
@@ -113,7 +103,7 @@ const Register = () => {
             <div>
               <label
                 htmlFor="name"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-xs font-bold text-slate-700 mb-1"
               >
                 Full Name <span className="text-[#E44332]">*</span>
               </label>
@@ -124,7 +114,7 @@ const Register = () => {
                 placeholder="Enter full name"
                 value={formData.name}
                 onChange={handleChange}
-                className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/30 focus:border-[#E44332] transition"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/30 focus:border-[#E44332] transition"
                 required
                 autoComplete="name"
               />
@@ -134,7 +124,7 @@ const Register = () => {
             <div>
               <label
                 htmlFor="email"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-xs font-bold text-slate-700 mb-1"
               >
                 Email <span className="text-[#E44332]">*</span>
               </label>
@@ -145,7 +135,7 @@ const Register = () => {
                 placeholder="Enter your email"
                 value={formData.email}
                 onChange={handleChange}
-                className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/30 focus:border-[#E44332] transition"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/30 focus:border-[#E44332] transition"
                 required
                 autoComplete="email"
               />
@@ -155,7 +145,7 @@ const Register = () => {
             <div>
               <label
                 htmlFor="password"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-xs font-bold text-slate-700 mb-1"
               >
                 Password <span className="text-[#E44332]">*</span>
               </label>
@@ -168,14 +158,14 @@ const Register = () => {
                   value={formData.password}
                   onChange={handleChange}
                   minLength={6}
-                  className="w-full px-3.5 py-2.5 pr-10 text-sm bg-white dark:bg-slate-800 border border-stone-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/30 focus:border-[#E44332] transition"
+                  className="w-full px-3.5 py-2.5 pr-10 text-sm bg-white border border-stone-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/30 focus:border-[#E44332] transition"
                   required
                   autoComplete="new-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
                   tabIndex={-1}
                 >
                   {showPassword ? '👁️' : '🔒'}
@@ -201,9 +191,9 @@ const Register = () => {
           {/* Social Divider */}
           <div className="relative my-5 text-center">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-stone-200 dark:border-slate-800" />
+              <div className="w-full border-t border-stone-200" />
             </div>
-            <span className="relative bg-white dark:bg-slate-900 px-3 text-xs text-slate-400 font-medium">
+            <span className="relative bg-white px-3 text-xs text-slate-400 font-medium">
               Or sign up with:
             </span>
           </div>
@@ -214,7 +204,7 @@ const Register = () => {
               type="button"
               onClick={handleGoogleOAuthRegister}
               disabled={loading || googleLoading}
-              className="w-full py-2.5 px-4 bg-white dark:bg-slate-800 hover:bg-stone-50 dark:hover:bg-slate-700/80 border border-stone-300 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs transition flex items-center justify-center space-x-2.5 group active:scale-[0.99]"
+              className="w-full py-2.5 px-4 bg-white hover:bg-stone-50 border border-stone-300 rounded-lg text-xs font-bold text-slate-700 shadow-xs transition flex items-center justify-center space-x-2.5 group active:scale-[0.99]"
             >
               {googleLoading ? (
                 <span className="w-4 h-4 border-2 border-[#E44332]/40 border-t-[#E44332] rounded-full animate-spin" />
@@ -243,11 +233,11 @@ const Register = () => {
           </div>
 
           {/* Bottom Card Navigation Links */}
-          <div className="mt-6 pt-4 border-t border-stone-100 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-6 pt-4 border-t border-stone-100 text-center text-xs text-slate-500">
             Already have an account?{' '}
             <Link
               to="/login"
-              className="font-bold text-[#E44332] dark:text-[#F87171] hover:underline"
+              className="font-bold text-[#E44332] hover:underline"
             >
               Log in
             </Link>
@@ -256,8 +246,8 @@ const Register = () => {
       </div>
 
       {/* 4. Bottom Brand Footer */}
-      <div className="relative z-10 text-center space-y-2 pt-6 pb-2 text-xs text-slate-400 dark:text-slate-500">
-        <div className="flex items-center justify-center space-x-1.5 font-semibold text-slate-600 dark:text-slate-400">
+      <div className="relative z-10 text-center space-y-2 pt-6 pb-2 text-xs text-slate-400">
+        <div className="flex items-center justify-center space-x-1.5 font-semibold text-slate-600">
           <span className="text-sm font-extrabold text-[#E44332]">▲</span>
           <span className="font-extrabold tracking-tight">TASKFLOW</span>
         </div>

@@ -1,21 +1,17 @@
-import { useTheme } from '../context/ThemeContext';
-
 const AuthBackground = () => {
-  const { isDark } = useTheme();
-
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
       {/* 1. Base Gradient Canvas */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#FFFDF9] via-[#FFF9F2] to-[#FFF3E8] dark:from-[#080B11] dark:via-[#0D121F] dark:to-[#090D16] transition-colors duration-500" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#FFFDF9] via-[#FFF9F2] to-[#FFF3E8] transition-colors duration-500" />
 
       {/* 2. Ambient Top Radial Glows */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-gradient-to-b from-[#E44332]/10 via-amber-500/8 to-transparent blur-[140px] rounded-full pointer-events-none" />
-      <div className="absolute top-1/4 -left-20 w-[420px] h-[420px] bg-[#E44332]/8 dark:bg-[#E44332]/15 blur-[150px] rounded-full pointer-events-none" />
-      <div className="absolute top-1/4 -right-20 w-[420px] h-[420px] bg-amber-500/8 dark:bg-amber-500/15 blur-[150px] rounded-full pointer-events-none" />
+      <div className="absolute top-1/4 -left-20 w-[420px] h-[420px] bg-[#E44332]/8 blur-[150px] rounded-full pointer-events-none" />
+      <div className="absolute top-1/4 -right-20 w-[420px] h-[420px] bg-amber-500/8 blur-[150px] rounded-full pointer-events-none" />
 
       {/* 3. Subtle Clean Grid Pattern */}
       <svg
-        className="absolute inset-0 w-full h-full opacity-[0.035] dark:opacity-[0.05]"
+        className="absolute inset-0 w-full h-full opacity-[0.035]"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -27,7 +23,7 @@ const AuthBackground = () => {
       </svg>
 
       {/* 4. Left Flanking Illustration: Enhanced Isometric Kanban & Team Collaboration Diagrams */}
-      <div className="hidden lg:block absolute bottom-0 left-0 w-[420px] xl:w-[500px] h-[440px] xl:h-[500px] opacity-95 dark:opacity-85 transition-all duration-300">
+      <div className="hidden lg:block absolute bottom-0 left-0 w-[420px] xl:w-[500px] h-[440px] xl:h-[500px] opacity-95 transition-all duration-300">
         <svg
           viewBox="0 0 500 500"
           fill="none"
@@ -37,24 +33,24 @@ const AuthBackground = () => {
           {/* Isometric Base Pedestal */}
           <polygon
             points="30,410 250,475 470,410 250,345"
-            fill={isDark ? '#111827' : '#FFEBE5'}
-            stroke={isDark ? '#1F2937' : '#FED7AA'}
+            fill="#FFEBE5"
+            stroke="#FED7AA"
             strokeWidth="2.5"
           />
           <polygon
             points="30,410 250,475 250,490 30,425"
-            fill={isDark ? '#0A0F1D' : '#FDBA74'}
+            fill="#FDBA74"
           />
           <polygon
             points="250,475 470,410 470,425 250,490"
-            fill={isDark ? '#060A14' : '#FB923C'}
+            fill="#FB923C"
           />
 
           {/* Stepped Workflow Platform */}
           <polygon
             points="70,365 230,415 390,365 230,315"
-            fill={isDark ? '#1E293B' : '#FFFFFF'}
-            stroke={isDark ? '#334155' : '#E2E8F0'}
+            fill="#FFFFFF"
+            stroke="#E2E8F0"
             strokeWidth="2"
           />
 
@@ -69,30 +65,30 @@ const AuthBackground = () => {
               width="180"
               height="135"
               rx="10"
-              fill={isDark ? '#0F172A' : '#FFFFFF'}
-              stroke={isDark ? '#334155' : '#CBD5E1'}
+              fill="#FFFFFF"
+              stroke="#CBD5E1"
               strokeWidth="2"
             />
             {/* Board Top Header */}
-            <rect x="0" y="0" width="180" height="26" rx="10" fill={isDark ? '#1E293B' : '#F8FAFC'} />
+            <rect x="0" y="0" width="180" height="26" rx="10" fill="#F8FAFC" />
             <circle cx="14" cy="13" r="3.5" fill="#EF4444" />
             <circle cx="25" cy="13" r="3.5" fill="#F59E0B" />
             <circle cx="36" cy="13" r="3.5" fill="#10B981" />
-            <rect x="52" y="10" width="60" height="7" rx="3.5" fill={isDark ? '#475569' : '#CBD5E1'} />
+            <rect x="52" y="10" width="60" height="7" rx="3.5" fill="#CBD5E1" />
 
             {/* Column 1: To Do */}
-            <rect x="10" y="34" width="48" height="90" rx="5" fill={isDark ? '#1E293B' : '#F8FAFC'} stroke={isDark ? '#334155' : '#E2E8F0'} strokeWidth="1" />
+            <rect x="10" y="34" width="48" height="90" rx="5" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1" />
             <rect x="15" y="40" width="38" height="22" rx="4" fill="#E44332" fillOpacity="0.9" />
-            <rect x="15" y="67" width="38" height="16" rx="4" fill={isDark ? '#334155' : '#FFFFFF'} stroke={isDark ? '#475569' : '#E2E8F0'} strokeWidth="1" />
-            <rect x="15" y="88" width="38" height="16" rx="4" fill={isDark ? '#334155' : '#FFFFFF'} stroke={isDark ? '#475569' : '#E2E8F0'} strokeWidth="1" />
+            <rect x="15" y="67" width="38" height="16" rx="4" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
+            <rect x="15" y="88" width="38" height="16" rx="4" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
 
             {/* Column 2: In Progress */}
-            <rect x="66" y="34" width="48" height="90" rx="5" fill={isDark ? '#1E293B' : '#F8FAFC'} stroke={isDark ? '#334155' : '#E2E8F0'} strokeWidth="1" />
+            <rect x="66" y="34" width="48" height="90" rx="5" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1" />
             <rect x="71" y="40" width="38" height="28" rx="4" fill="#F59E0B" fillOpacity="0.9" />
-            <rect x="71" y="73" width="38" height="18" rx="4" fill={isDark ? '#334155' : '#FFFFFF'} stroke={isDark ? '#475569' : '#E2E8F0'} strokeWidth="1" />
+            <rect x="71" y="73" width="38" height="18" rx="4" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
 
             {/* Column 3: Done */}
-            <rect x="122" y="34" width="48" height="90" rx="5" fill={isDark ? '#1E293B' : '#F8FAFC'} stroke={isDark ? '#334155' : '#E2E8F0'} strokeWidth="1" />
+            <rect x="122" y="34" width="48" height="90" rx="5" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1" />
             <rect x="127" y="40" width="38" height="22" rx="4" fill="#10B981" fillOpacity="0.9" />
             <rect x="127" y="67" width="38" height="22" rx="4" fill="#10B981" fillOpacity="0.7" />
           </g>
@@ -106,14 +102,14 @@ const AuthBackground = () => {
               width="130"
               height="95"
               rx="10"
-              fill={isDark ? '#0F172A' : '#FFFFFF'}
-              stroke={isDark ? '#334155' : '#CBD5E1'}
+              fill="#FFFFFF"
+              stroke="#CBD5E1"
               strokeWidth="2"
             />
             {/* Header */}
-            <text x="14" y="22" fill={isDark ? '#94A3B8' : '#64748B'} fontSize="10" fontWeight="bold">SPRINT VELOCITY</text>
+            <text x="14" y="22" fill="#64748B" fontSize="10" fontWeight="bold">SPRINT VELOCITY</text>
             {/* Donut Chart */}
-            <circle cx="45" cy="58" r="24" stroke={isDark ? '#1E293B' : '#F1F5F9'} strokeWidth="7" fill="none" />
+            <circle cx="45" cy="58" r="24" stroke="#F1F5F9" strokeWidth="7" fill="none" />
             <circle
               cx="45"
               cy="58"
@@ -124,7 +120,7 @@ const AuthBackground = () => {
               strokeLinecap="round"
               fill="none"
             />
-            <text x="36" y="62" fill={isDark ? '#FFFFFF' : '#1E293B'} fontSize="11" fontWeight="bold">88%</text>
+            <text x="36" y="62" fill="#1E293B" fontSize="11" fontWeight="bold">88%</text>
 
             {/* Metric Bars */}
             <rect x="80" y="38" width="38" height="6" rx="3" fill="#E44332" />
@@ -173,7 +169,7 @@ const AuthBackground = () => {
       </div>
 
       {/* 5. Right Flanking Illustration: Enhanced Task Documents, Pencil & Calendar Widgets */}
-      <div className="hidden lg:block absolute bottom-0 right-0 w-[420px] xl:w-[500px] h-[440px] xl:h-[500px] opacity-95 dark:opacity-85 transition-all duration-300">
+      <div className="hidden lg:block absolute bottom-0 right-0 w-[420px] xl:w-[500px] h-[440px] xl:h-[500px] opacity-95 transition-all duration-300">
         <svg
           viewBox="0 0 500 500"
           fill="none"
@@ -183,17 +179,17 @@ const AuthBackground = () => {
           {/* Isometric Base Pedestal Right */}
           <polygon
             points="30,410 250,475 470,410 250,345"
-            fill={isDark ? '#111827' : '#E0F2FE'}
-            stroke={isDark ? '#1F2937' : '#BAE6FD'}
+            fill="#E0F2FE"
+            stroke="#BAE6FD"
             strokeWidth="2.5"
           />
           <polygon
             points="30,410 250,475 250,490 30,425"
-            fill={isDark ? '#0A0F1D' : '#BAE6FD'}
+            fill="#BAE6FD"
           />
           <polygon
             points="250,475 470,410 470,425 250,490"
-            fill={isDark ? '#060A14' : '#7DD3FC'}
+            fill="#7DD3FC"
           />
 
           {/* Floating Calendar Milestone Card */}
@@ -205,13 +201,13 @@ const AuthBackground = () => {
               width="90"
               height="90"
               rx="10"
-              fill={isDark ? '#0F172A' : '#FFFFFF'}
-              stroke={isDark ? '#334155' : '#CBD5E1'}
+              fill="#FFFFFF"
+              stroke="#CBD5E1"
               strokeWidth="2"
             />
             <rect x="0" y="0" width="90" height="24" rx="10" fill="#E44332" />
             <text x="45" y="16" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="bold" fontFamily="system-ui, -apple-system, sans-serif">OCTOBER</text>
-            <text x="45" y="55" textAnchor="middle" fill={isDark ? '#FFFFFF' : '#1E293B'} fontSize="24" fontWeight="extrabold" fontFamily="system-ui, -apple-system, sans-serif">26</text>
+            <text x="45" y="55" textAnchor="middle" fill="#1E293B" fontSize="24" fontWeight="extrabold" fontFamily="system-ui, -apple-system, sans-serif">26</text>
             <rect x="12" y="68" width="66" height="14" rx="4" fill="#DCFCE7" />
             <text x="45" y="78.5" textAnchor="middle" fill="#16A34A" fontSize="8" fontWeight="bold" fontFamily="system-ui, -apple-system, sans-serif">4 DELIVERED</text>
           </g>
@@ -223,41 +219,41 @@ const AuthBackground = () => {
             {/* Main Sheet */}
             <path
               d="M0 0 H180 L215 35 V285 H0 Z"
-              fill={isDark ? '#0F172A' : '#FFFFFF'}
-              stroke={isDark ? '#334155' : '#CBD5E1'}
+              fill="#FFFFFF"
+              stroke="#CBD5E1"
               strokeWidth="2"
             />
             {/* Folded Corner */}
             <polygon
               points="180,0 180,35 215,35"
-              fill={isDark ? '#1E293B' : '#F1F5F9'}
-              stroke={isDark ? '#334155' : '#CBD5E1'}
+              fill="#F1F5F9"
+              stroke="#CBD5E1"
               strokeWidth="1.5"
             />
 
             {/* Document Header Bar */}
             <rect x="22" y="26" width="110" height="14" rx="5" fill="#E44332" />
-            <rect x="22" y="48" width="70" height="7" rx="3.5" fill={isDark ? '#475569' : '#CBD5E1'} />
+            <rect x="22" y="48" width="70" height="7" rx="3.5" fill="#CBD5E1" />
 
             {/* Checklist items */}
             {/* Item 1 - Completed */}
             <circle cx="32" cy="80" r="9" fill="#10B981" />
             <path d="M28 80 L31 83 L36 77" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
-            <rect x="50" y="76" width="125" height="9" rx="4.5" fill={isDark ? '#334155' : '#E2E8F0'} />
+            <rect x="50" y="76" width="125" height="9" rx="4.5" fill="#E2E8F0" />
 
             {/* Item 2 - Completed */}
             <circle cx="32" cy="114" r="9" fill="#10B981" />
             <path d="M28 114 L31 117 L36 111" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
-            <rect x="50" y="110" width="100" height="9" rx="4.5" fill={isDark ? '#334155' : '#E2E8F0'} />
+            <rect x="50" y="110" width="100" height="9" rx="4.5" fill="#E2E8F0" />
 
             {/* Item 3 - In Progress */}
             <circle cx="32" cy="148" r="9" fill="#F59E0B" />
             <rect x="28" y="147" width="8" height="2.5" rx="1" fill="#FFFFFF" />
-            <rect x="50" y="144" width="135" height="9" rx="4.5" fill={isDark ? '#334155' : '#E2E8F0'} />
+            <rect x="50" y="144" width="135" height="9" rx="4.5" fill="#E2E8F0" />
 
             {/* Item 4 - Todo */}
-            <circle cx="32" cy="182" r="9" fill="none" stroke={isDark ? '#475569' : '#CBD5E1'} strokeWidth="2.5" />
-            <rect x="50" y="178" width="90" height="9" rx="4.5" fill={isDark ? '#334155' : '#E2E8F0'} />
+            <circle cx="32" cy="182" r="9" fill="none" stroke="#CBD5E1" strokeWidth="2.5" />
+            <rect x="50" y="178" width="90" height="9" rx="4.5" fill="#E2E8F0" />
 
             {/* Priority Matrix Badges */}
             <rect x="18" y="220" width="82" height="24" rx="6" fill="#FEE2E2" stroke="#FECACA" strokeWidth="1" />

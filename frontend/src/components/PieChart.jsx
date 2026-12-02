@@ -86,7 +86,7 @@ const PieChart = ({
       <div className="relative shrink-0 flex items-center justify-center" style={{ width: size, height: size }}>
         {totalValue === 0 ? (
           <div className="flex flex-col items-center justify-center text-center p-4">
-            <div className="w-24 h-24 rounded-full border-4 border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center">
+            <div className="w-24 h-24 rounded-full border-4 border-dashed border-slate-200 flex items-center justify-center">
               <span className="text-xs text-slate-400">No Data</span>
             </div>
           </div>
@@ -122,7 +122,7 @@ const PieChart = ({
                     d={slice.path}
                     fill={`url(#pie-grad-${idx})`}
                     stroke="currentColor"
-                    className="text-white dark:text-slate-900 transition-all duration-300 cursor-pointer"
+                    className="text-white transition-all duration-300 cursor-pointer"
                     strokeWidth={isHovered ? 3 : 2}
                     style={{
                       transformOrigin: `${center}px ${center}px`,
@@ -139,14 +139,14 @@ const PieChart = ({
             {/* Center Donut Hole Text */}
             {donut && (
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-                <span className="text-2xl font-extrabold text-slate-800 dark:text-white leading-tight">
+                <span className="text-2xl font-extrabold text-slate-800 leading-tight">
                   {activeSlice ? activeSlice.value : totalValue}
                 </span>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   {activeSlice ? activeSlice.label : centerLabel}
                 </span>
                 {activeSlice && (
-                  <span className="text-[10px] font-bold text-[#E44332] dark:text-[#F87171] mt-0.5">
+                  <span className="text-[10px] font-bold text-[#E44332] mt-0.5">
                     {activeSlice.percentage}%
                   </span>
                 )}
@@ -174,8 +174,8 @@ const PieChart = ({
                 onMouseLeave={() => setHoveredIndex(null)}
                 className={`flex items-center justify-between p-2 rounded-xl transition cursor-pointer ${
                   isHovered
-                    ? 'bg-slate-100 dark:bg-slate-800/80 shadow-xs scale-[1.02]'
-                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                    ? 'bg-slate-100 shadow-xs scale-[1.02]'
+                    : 'hover:bg-slate-50'
                 }`}
               >
                 <div className="flex items-center space-x-2.5">
@@ -187,12 +187,12 @@ const PieChart = ({
                         : item.color,
                     }}
                   />
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="text-xs font-semibold text-slate-700">
                     {item.label}
                   </span>
                 </div>
                 <div className="flex items-center space-x-2 text-xs">
-                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                  <span className="font-bold text-slate-800">
                     {item.value || 0}
                   </span>
                   <span className="text-[11px] text-slate-400 font-medium w-8 text-right">

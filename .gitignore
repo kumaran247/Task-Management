@@ -1,8 +1,15 @@
 node_modules/
 **/node_modules/
 
+# Environment variables and local secrets
 .env
 **/.env
+.env.local
+**/.env.local
+.env.*.local
+**/.env.*.local
+!.env.example
+!**/.env.example
 
 dist/
 build/

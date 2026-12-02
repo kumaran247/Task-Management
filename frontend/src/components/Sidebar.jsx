@@ -1,10 +1,16 @@
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import Logo from './Logo';
 
 const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProject, isOpen, setIsOpen }) => {
   const { user, logout } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
+  const [avatarError, setAvatarError] = useState(false);
+  const avatarUrl = user?.photoURL || user?.avatar;
+  const displayName = user?.displayName || user?.name || 'User';
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUrl, user?.uid, user?.id]);
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: '🏠' },
@@ -41,19 +47,19 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
       )}
 
       <aside
-        className={`fixed top-0 left-0 bottom-0 w-64 bg-white dark:bg-slate-900 border-r border-stone-200 dark:border-slate-800/80 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 bottom-0 w-64 bg-white border-r border-stone-200 flex flex-col z-50 transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-6 border-b border-stone-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="h-16 px-6 border-b border-stone-200 flex items-center justify-between">
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => handleNavClick('dashboard')}>
             <Logo size="md" />
             <div>
-              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-[#E44332] via-[#D33E31] to-[#991B1B] dark:from-[#F87171] dark:via-[#EF4444] dark:to-[#FCA5A5] bg-clip-text text-transparent">
+              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-[#E44332] via-[#D33E31] to-[#991B1B] bg-clip-text text-transparent">
                 TaskFlow
               </span>
-              <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400 dark:text-slate-500 -mt-1">
+              <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400 -mt-1">
                 Workspace
               </span>
             </div>
@@ -61,7 +67,7 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
 
           <button
             onClick={() => setIsOpen(false)}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-stone-100 dark:hover:bg-slate-800 lg:hidden"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-stone-100 lg:hidden"
           >
             ✕
           </button>
@@ -71,7 +77,7 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
           {/* Main Navigation */}
           <div>
-            <div className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Navigation
             </div>
             <nav className="space-y-1">
@@ -84,7 +90,7 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                       isActive
                         ? 'bg-[#E44332] text-white shadow-md shadow-[#E44332]/25 font-semibold'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                        : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900'
                     }`}
                   >
                     <div className="flex items-center space-x-3">
@@ -107,12 +113,12 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
           {/* Quick Projects */}
           <div>
             <div className="px-3 mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Projects
               </span>
               <button
                 onClick={() => handleNavClick('projects')}
-                className="text-xs text-[#E44332] dark:text-[#F87171] hover:underline"
+                className="text-xs text-[#E44332] hover:underline"
               >
                 View all
               </button>
@@ -129,8 +135,8 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
                     }}
                     className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition ${
                       isSelected
-                        ? 'bg-[#FFF0ED] dark:bg-[#42100C]/50 text-[#E44332] dark:text-[#F87171] font-semibold'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-slate-800/40 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-[#FFF0ED] text-[#E44332] font-semibold'
+                        : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900'
                     }`}
                   >
                     <span className="text-sm">{proj.icon}</span>
@@ -143,34 +149,32 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
         </div>
 
         {/* User Profile & Footer Controls */}
-        <div className="p-4 border-t border-stone-200 dark:border-slate-800/80 bg-[#FFFDF9]/60 dark:bg-slate-900/50 space-y-3">
-          {/* Dark / Light Mode Switcher */}
-          <button
-            onClick={toggleTheme}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-stone-200/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-stone-300/70 dark:hover:bg-slate-700/70 transition"
-          >
-            <div className="flex items-center space-x-2">
-              <span>{isDark ? '🌙' : '☀️'}</span>
-              <span>{isDark ? 'Dark Mode' : 'Light Mode'}</span>
-            </div>
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Toggle</span>
-          </button>
-
+        <div className="p-4 border-t border-stone-200 bg-[#FFFDF9]/60 space-y-3">
           {/* User Card */}
           <div className="flex items-center justify-between pt-1">
             <div
               className="flex items-center space-x-3 cursor-pointer min-w-0"
               onClick={() => handleNavClick('profile')}
             >
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#E44332] to-amber-500 flex items-center justify-center text-white font-bold text-sm shadow">
-                {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#E44332] to-amber-500 flex items-center justify-center text-white font-bold text-sm shadow overflow-hidden shrink-0">
+                {avatarUrl && !avatarError ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  displayName.charAt(0).toUpperCase()
+                )}
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
-                  {user?.name || 'Kumaran'}
+                <div className="text-sm font-bold text-slate-800 truncate">
+                  {displayName}
                 </div>
                 <div className="text-[11px] text-slate-400 truncate">
-                  {user?.email || 'kumaran@gmail.com'}
+                  {user?.email || ''}
                 </div>
               </div>
             </div>
@@ -178,7 +182,7 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
             <button
               onClick={logout}
               title="Logout"
-              className="p-2 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition"
+              className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
             >
               🚪
             </button>

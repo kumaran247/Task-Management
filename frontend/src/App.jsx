@@ -1,58 +1,61 @@
-import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { cloneElement } from 'react';
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
+import { getUserIdentityKey } from './utils/taskStorage';
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import TaskDetails from './pages/TaskDetails';
 
+const LoadingScreen = () => (
+  <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+    <div className="flex items-center space-x-2 text-slate-500">
+      <span className="animate-spin text-xl">⚡</span>
+      <span>Loading TaskFlow...</span>
+    </div>
+  </div>
+);
+
 const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400">
-          <span className="animate-spin text-xl">⚡</span>
-          <span>Loading TaskFlow...</span>
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
-  return isAuthenticated ? children : <Navigate to="/login" />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // Key protected pages by authenticated user identity so switching accounts
+  // always unmounts previous user state completely.
+  const userKey = getUserIdentityKey(user) || 'authenticated';
+  return cloneElement(children, { key: userKey });
 };
 
 const PublicRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400">
-          <span className="animate-spin text-xl">⚡</span>
-          <span>Loading TaskFlow...</span>
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
-  return isAuthenticated ? <Navigate to="/dashboard" /> : children;
+  return isAuthenticated ? <Navigate to="/dashboard" replace /> : children;
 };
 
 const HomeRoute = () => {
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return null;
-  return isAuthenticated ? <Navigate to="/dashboard" /> : <LandingPage />;
+  if (loading) return <LoadingScreen />;
+  return isAuthenticated ? <Navigate to="/dashboard" replace /> : <LandingPage />;
 };
 
 function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <Router>
-          <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+    <AuthProvider>
+      <Router>
+        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
             <Routes>
               {/* Landing page for guests */}
               <Route path="/" element={<HomeRoute />} />
@@ -107,7 +110,6 @@ function App() {
           </div>
         </Router>
       </AuthProvider>
-    </ThemeProvider>
   );
 }
 

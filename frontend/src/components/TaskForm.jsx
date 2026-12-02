@@ -69,7 +69,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Title */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
           Task Title *
         </label>
         <input
@@ -78,14 +78,14 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
           placeholder="e.g. Build authentication API with JWT"
           value={formData.title}
           onChange={handleChange}
-          className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
+          className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
           required
         />
       </div>
 
       {/* Description */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
           Description
         </label>
         <textarea
@@ -94,21 +94,21 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
           value={formData.description}
           onChange={handleChange}
           rows="3"
-          className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition resize-none"
+          className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition resize-none"
         />
       </div>
 
       {/* Project & Estimated Time */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
             Project
           </label>
           <select
             name="project"
             value={formData.project}
             onChange={handleChange}
-            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
           >
             {projectOptions.map((p) => (
               <option key={p} value={p}>{p}</option>
@@ -117,7 +117,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
             Estimated Time
           </label>
           <input
@@ -126,14 +126,14 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
             placeholder="e.g. 2 hours, 1 day"
             value={formData.estimatedTime}
             onChange={handleChange}
-            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
           />
         </div>
       </div>
 
       {/* Priority Selector Pills */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
           Priority
         </label>
         <div className="grid grid-cols-3 gap-2">
@@ -151,7 +151,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
                       : p === 'Medium'
                       ? 'bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/25'
                       : 'bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/25'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
                 <span>{p === 'High' ? '🔴' : p === 'Medium' ? '🟡' : '🟢'}</span>
@@ -165,14 +165,14 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
       {/* Status & Due Date */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
             Status
           </label>
           <select
             name="status"
             value={formData.status}
             onChange={handleChange}
-            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
           >
             <option value="Pending">📝 To Do / Pending</option>
             <option value="In Progress">⚡ In Progress</option>
@@ -181,7 +181,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
             Due Date
           </label>
           <input
@@ -189,14 +189,14 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
             name="dueDate"
             value={formData.dueDate}
             onChange={handleChange}
-            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
           />
         </div>
       </div>
 
       {/* Tags Section */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
           Tags & Categories
         </label>
         
@@ -206,13 +206,13 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
             {formData.tags.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FFF0ED] dark:bg-[#42100C]/60 text-[#E44332] dark:text-[#F87171] border border-[#E44332]/30"
+                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FFF0ED] text-[#E44332] border border-[#E44332]/30"
               >
                 <span>{tag}</span>
                 <button
                   type="button"
                   onClick={() => handleRemoveTag(tag)}
-                  className="text-[#E44332] hover:text-[#C53123] dark:hover:text-red-200 ml-1"
+                  className="text-[#E44332] hover:text-[#C53123] ml-1"
                 >
                   ✕
                 </button>
@@ -234,12 +234,12 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
                 handleAddTag();
               }
             }}
-            className="flex-1 px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
+            className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
           />
           <button
             type="button"
             onClick={() => handleAddTag()}
-            className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl hover:bg-slate-300 dark:hover:bg-slate-600 transition"
+            className="px-3 py-1.5 bg-slate-200 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-300 transition"
           >
             + Add
           </button>
@@ -252,7 +252,7 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
               key={tag}
               type="button"
               onClick={() => handleAddTag(tag)}
-              className="text-[11px] bg-slate-100 dark:bg-slate-800/80 hover:bg-[#FFF0ED] dark:hover:bg-[#42100C]/40 text-slate-600 dark:text-slate-400 hover:text-[#E44332] dark:hover:text-[#F87171] px-2 py-0.5 rounded-md transition"
+              className="text-[11px] bg-slate-100 hover:bg-[#FFF0ED] text-slate-600 hover:text-[#E44332] px-2 py-0.5 rounded-md transition"
             >
               {tag} +
             </button>
@@ -261,12 +261,12 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
       </div>
 
       {/* Action Buttons */}
-      <div className="flex space-x-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+      <div className="flex space-x-3 pt-3 border-t border-slate-100">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
           >
             Cancel
           </button>

@@ -48,16 +48,16 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-stone-200 dark:border-slate-800 overflow-hidden">
+    <div className="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
       {/* Calendar Header */}
-      <div className="p-6 border-b border-stone-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="p-6 border-b border-stone-200 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
-          <h2 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100">
+          <h2 className="text-2xl font-extrabold text-slate-800">
             {monthNames[month]} {year}
           </h2>
           <button
             onClick={goToToday}
-            className="px-3 py-1 bg-[#FFF0ED] dark:bg-[#42100C]/40 text-[#E44332] dark:text-[#F87171] text-xs font-bold rounded-lg border border-[#E44332]/30 hover:bg-[#FFE1DF] transition"
+            className="px-3 py-1 bg-[#FFF0ED] text-[#E44332] text-xs font-bold rounded-lg border border-[#E44332]/30 hover:bg-[#FFE1DF] transition"
           >
             Today
           </button>
@@ -66,14 +66,14 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
         <div className="flex items-center space-x-2">
           <button
             onClick={prevMonth}
-            className="p-2 rounded-xl border border-stone-200 dark:border-slate-700 hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
+            className="p-2 rounded-xl border border-stone-200 hover:bg-stone-100 text-slate-600 transition"
             title="Previous Month"
           >
             ◀
           </button>
           <button
             onClick={nextMonth}
-            className="p-2 rounded-xl border border-stone-200 dark:border-slate-700 hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
+            className="p-2 rounded-xl border border-stone-200 hover:bg-stone-100 text-slate-600 transition"
             title="Next Month"
           >
             ▶
@@ -82,19 +82,19 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
       </div>
 
       {/* Weekday headers */}
-      <div className="grid grid-cols-7 border-b border-stone-200 dark:border-slate-800 bg-stone-50 dark:bg-slate-800/40 text-center">
+      <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50 text-center">
         {daysOfWeek.map((day) => (
-          <div key={day} className="py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div key={day} className="py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
             {day}
           </div>
         ))}
       </div>
 
       {/* Days Grid */}
-      <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-stone-100 dark:divide-slate-800/60 border-b border-stone-200 dark:border-slate-800">
+      <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-stone-100 border-b border-stone-200">
         {/* Empty cells before month start */}
         {Array.from({ length: firstDayOfMonth }).map((_, index) => (
-          <div key={`empty-${index}`} className="min-h-[100px] p-2 bg-stone-50/40 dark:bg-slate-900/30" />
+          <div key={`empty-${index}`} className="min-h-[100px] p-2 bg-stone-50/40" />
         ))}
 
         {/* Month days */}
@@ -107,8 +107,8 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
           return (
             <div
               key={dayNumber}
-              className={`min-h-[110px] p-2 flex flex-col transition group relative hover:bg-stone-50/80 dark:hover:bg-slate-800/30 ${
-                isToday ? 'bg-[#FFF0ED]/40 dark:bg-[#42100C]/20' : ''
+              className={`min-h-[110px] p-2 flex flex-col transition group relative hover:bg-stone-50/80 ${
+                isToday ? 'bg-[#FFF0ED]/40' : ''
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
@@ -116,7 +116,7 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                     isToday
                       ? 'bg-[#E44332] text-white shadow-sm'
-                      : 'text-slate-700 dark:text-slate-300'
+                      : 'text-slate-700'
                   }`}
                 >
                   {dayNumber}
@@ -124,7 +124,7 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
 
                 <button
                   onClick={() => onNewTaskWithDate(dateStr)}
-                  className="opacity-0 group-hover:opacity-100 text-xs text-[#E44332] dark:text-[#F87171] hover:font-bold transition"
+                  className="opacity-0 group-hover:opacity-100 text-xs text-[#E44332] hover:font-bold transition"
                   title="Add task on this date"
                 >
                   +
@@ -143,10 +143,10 @@ const CalendarView = ({ tasks, onEdit, onViewDetails, onNewTaskWithDate }) => {
                       onClick={() => onViewDetails ? onViewDetails(t._id) : onEdit(t)}
                       className={`px-1.5 py-1 rounded-md text-[11px] font-medium truncate cursor-pointer transition flex items-center space-x-1 ${
                         isCompleted
-                          ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 line-through opacity-70'
+                          ? 'bg-emerald-100 text-emerald-700 line-through opacity-70'
                           : isHigh
-                          ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-semibold'
-                          : 'bg-[#FFF0ED] dark:bg-[#42100C]/50 text-[#E44332] dark:text-[#F87171]'
+                          ? 'bg-rose-100 text-rose-700 font-semibold'
+                          : 'bg-[#FFF0ED] text-[#E44332]'
                       }`}
                       title={`${t.title} (${t.status})`}
                     >

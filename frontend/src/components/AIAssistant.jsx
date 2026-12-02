@@ -178,12 +178,12 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
 
       {/* 1. Goal Task Breakdown */}
       {activeFeature === 'breakdown' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
           <div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+            <h3 className="text-base font-bold text-slate-800">
               AI Task Breakdown Generator
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Enter any high-level objective and TaskFlow AI will generate organized tasks ready to add to your workspace.
             </p>
           </div>
@@ -196,7 +196,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
                 value={goalPrompt}
                 onChange={(e) => setGoalPrompt(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleBreakdown()}
-                className="flex-1 px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
+                className="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
               />
               <button
                 onClick={() => handleBreakdown()}
@@ -217,7 +217,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
                     setGoalPrompt(sample);
                     handleBreakdown(sample);
                   }}
-                  className="text-[11px] bg-stone-100 dark:bg-slate-800 hover:bg-[#FFF0ED] dark:hover:bg-[#42100C]/40 text-slate-600 dark:text-slate-300 hover:text-[#E44332] dark:hover:text-[#F87171] px-2.5 py-1 rounded-lg border border-stone-200 dark:border-slate-700/60 transition"
+                  className="text-[11px] bg-stone-100 hover:bg-[#FFF0ED] text-slate-600 hover:text-[#E44332] px-2.5 py-1 rounded-lg border border-stone-200 transition"
                 >
                   {sample}
                 </button>
@@ -227,10 +227,10 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
 
           {/* Generated Task List */}
           {generatedTasks.length > 0 && (
-            <div className="pt-4 border-t border-stone-100 dark:border-slate-800 space-y-4">
+            <div className="pt-4 border-t border-stone-100 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <h4 className="text-sm font-bold text-slate-800">
                     Generated Tasks ({generatedTasks.length})
                   </h4>
                   <span className="text-xs text-slate-400">
@@ -248,7 +248,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
               </div>
 
               {addedSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center space-x-2">
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center space-x-2">
                   <span>🎉</span>
                   <span>All tasks successfully imported into your TaskFlow workspace!</span>
                 </div>
@@ -258,30 +258,30 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
                 {generatedTasks.map((t, idx) => (
                   <div
                     key={idx}
-                    className="p-3.5 bg-stone-50 dark:bg-slate-800/60 rounded-xl border border-stone-200 dark:border-slate-700/60 flex items-start justify-between gap-4"
+                    className="p-3.5 bg-stone-50 rounded-xl border border-stone-200 flex items-start justify-between gap-4"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center space-x-2">
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                        <span className="text-sm font-bold text-slate-800">
                           {t.title}
                         </span>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          t.priority === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                          t.priority === 'High' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
                         }`}>
                           {t.priority}
                         </span>
-                        <span className="text-[10px] text-slate-400 bg-white dark:bg-slate-700 px-2 py-0.5 rounded border border-stone-200 dark:border-slate-600">
+                        <span className="text-[10px] text-slate-400 bg-white px-2 py-0.5 rounded border border-stone-200">
                           ⏱ {t.estimatedTime}
                         </span>
                       </div>
 
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500">
                         {t.description}
                       </p>
 
                       <div className="flex flex-wrap gap-1 pt-1">
                         {t.tags.map((tag, tagIdx) => (
-                          <span key={tagIdx} className="text-[10px] text-[#E44332] dark:text-[#F87171] bg-[#FFF0ED] dark:bg-[#42100C]/50 px-1.5 py-0.5 rounded">
+                          <span key={tagIdx} className="text-[10px] text-[#E44332] bg-[#FFF0ED] px-1.5 py-0.5 rounded">
                             {tag}
                           </span>
                         ))}
@@ -290,7 +290,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
 
                     <button
                       onClick={() => onAddTask(t)}
-                      className="text-xs text-[#E44332] dark:text-[#F87171] hover:bg-[#FFF0ED] dark:hover:bg-[#42100C]/50 px-3 py-1.5 rounded-lg border border-[#E44332]/30 font-semibold transition shrink-0"
+                      className="text-xs text-[#E44332] hover:bg-[#FFF0ED] px-3 py-1.5 rounded-lg border border-[#E44332]/30 font-semibold transition shrink-0"
                     >
                       + Add
                     </button>
@@ -304,12 +304,12 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
 
       {/* 2. AI Priority Suggestion */}
       {activeFeature === 'priority' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-6">
           <div>
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+            <h3 className="text-base font-bold text-slate-800">
               AI Priority & Urgency Recommendation
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Describe a problem or task and let TaskFlow AI determine the priority level based on business impact.
             </p>
           </div>
@@ -321,7 +321,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
               value={priorityTaskInput}
               onChange={(e) => setPriorityTaskInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAnalyzePriority()}
-              className="flex-1 px-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-stone-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
+              className="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-stone-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332]"
             />
             <button
               onClick={handleAnalyzePriority}
@@ -333,7 +333,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
           </div>
 
           {priorityResult && (
-            <div className="p-5 rounded-xl bg-stone-50 dark:bg-slate-800/60 border border-stone-200 dark:border-slate-700 space-y-3">
+            <div className="p-5 rounded-xl bg-stone-50 border border-stone-200 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-400 uppercase font-semibold tracking-wider">
                   AI Recommendation
@@ -349,18 +349,18 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
                 </span>
               </div>
 
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <p className="text-sm font-semibold text-slate-800">
                 "{priorityResult.task}"
               </p>
 
-              <div className="p-3 bg-white dark:bg-slate-900 rounded-lg text-xs text-slate-600 dark:text-slate-400 border border-stone-100 dark:border-slate-800">
+              <div className="p-3 bg-white rounded-lg text-xs text-slate-600 border border-stone-100">
                 <strong>Reason:</strong> {priorityResult.reason}
               </div>
 
               <div className="flex items-center justify-between pt-2">
                 <div className="flex space-x-1">
                   {priorityResult.suggestedTags.map((tag, idx) => (
-                    <span key={idx} className="text-[11px] bg-stone-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded">
+                    <span key={idx} className="text-[11px] bg-stone-200 text-slate-700 px-2 py-0.5 rounded">
                       {tag}
                     </span>
                   ))}
@@ -386,13 +386,13 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
 
       {/* 3. AI Daily Planner */}
       {activeFeature === 'planner' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+              <h3 className="text-base font-bold text-slate-800">
                 AI Daily Schedule & Time Planner
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Optimized daily focus blocks tailored for maximum cognitive productivity and deep work.
               </p>
             </div>
@@ -411,13 +411,13 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
               {plannerResult.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-xl bg-stone-50 dark:bg-slate-800/50 border border-stone-200 dark:border-slate-700/60 flex items-center justify-between"
+                  className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between"
                 >
                   <div className="flex items-center space-x-3">
-                    <span className="text-xs font-extrabold text-[#E44332] dark:text-[#F87171] bg-[#FFF0ED] dark:bg-[#42100C]/50 px-2.5 py-1 rounded-lg border border-[#E44332]/30">
+                    <span className="text-xs font-extrabold text-[#E44332] bg-[#FFF0ED] px-2.5 py-1 rounded-lg border border-[#E44332]/30">
                       {item.time}
                     </span>
-                    <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="text-sm font-semibold text-slate-800">
                       {item.title}
                     </span>
                   </div>
@@ -427,7 +427,7 @@ const AIAssistant = ({ onAddMultipleTasks, onAddTask }) => {
                       ⏱ {item.duration}
                     </span>
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      item.priority === 'High' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : 'bg-stone-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                      item.priority === 'High' ? 'bg-rose-100 text-rose-700' : 'bg-stone-200 text-slate-700'
                     }`}>
                       {item.priority}
                     </span>
