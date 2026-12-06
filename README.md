@@ -102,8 +102,8 @@ All screenshots are stored under [`assets/screenshots/`](./assets/screenshots/) 
 ### 6. Workspaces & Team Collaboration
 ![TaskFlow AI Workspaces & Team Collaboration](./assets/screenshots/workspace.png)
 
-### 7. Gemini AI Workspace Assistant
-![TaskFlow AI Assistant](./assets/screenshots/ai-assistant.png)
+### 7. AI Assistance
+![TaskFlow AI Assistance](./assets/screenshots/ai-assistant.png)
 
 ### 8. Profile & Account Settings
 ![TaskFlow AI Profile & Account Settings](./assets/screenshots/profile-settings.png)
