@@ -1,90 +1,137 @@
-# TaskFlow AI — AI-Powered Task and Project Management Platform
+<div align="center">
+  <a href="https://github.com/kumaran247/Task-Management" target="_blank">
+    <img src="./frontend/public/favicon.svg" width="84" alt="TaskFlow AI Logo" />
+  </a>
 
-<p align="center">
-  <strong>Full-stack multi-workspace productivity platform with Kanban boards, deterministic analytics, role-based team collaboration, Firebase Authentication, and server-side Google Gemini AI.</strong>
-</p>
+  <h1>⚡ TaskFlow AI — AI-Powered Task &amp; Project Management Platform</h1>
 
-<p align="center">
-  <a href="https://github.com/kumaran247/Task-Management/stargazers"><img src="https://img.shields.io/github/stars/kumaran247/Task-Management?style=for-the-badge&color=E84535" alt="GitHub Stars" /></a>
-  <a href="https://github.com/kumaran247/Task-Management/network/members"><img src="https://img.shields.io/github/forks/kumaran247/Task-Management?style=for-the-badge&color=FF8A3D" alt="GitHub Forks" /></a>
-  <a href="https://github.com/kumaran247/Task-Management/issues"><img src="https://img.shields.io/github/issues/kumaran247/Task-Management?style=for-the-badge&color=2563EB" alt="GitHub Issues" /></a>
-</p>
+  <p>
+    <strong>Full-stack multi-workspace productivity platform with Kanban boards, deadline calendars, deterministic analytics, role-based team collaboration, Firebase Authentication, and server-side Google Gemini AI.</strong>
+  </p>
 
----
+  <p>
+    <img src="https://img.shields.io/badge/React_18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18" />
+    <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+    <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
+    <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js" />
+    <img src="https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB" />
+    <img src="https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase" />
+    <img src="https://img.shields.io/badge/Google_Gemini_AI-8E75B2?style=for-the-badge&logo=google-gemini&logoColor=white" alt="Google Gemini AI" />
+  </p>
 
-## 1. Project Overview
+  <p>
+    <a href="https://github.com/kumaran247/Task-Management/stargazers"><img src="https://img.shields.io/github/stars/kumaran247/Task-Management?style=for-the-badge&color=E84535" alt="GitHub Stars" /></a>
+    <a href="https://github.com/kumaran247/Task-Management/network/members"><img src="https://img.shields.io/github/forks/kumaran247/Task-Management?style=for-the-badge&color=FF8A3D" alt="GitHub Forks" /></a>
+    <a href="https://github.com/kumaran247/Task-Management/issues"><img src="https://img.shields.io/github/issues/kumaran247/Task-Management?style=for-the-badge&color=2563EB" alt="GitHub Issues" /></a>
+  </p>
 
-**TaskFlow AI** is a full-stack task and workspace management platform built with React, Vite, Tailwind CSS, Express.js, MongoDB (Mongoose), and Firebase (Authentication & Firestore support), augmented with server-side **Google Gemini AI** via the official `@google/genai` SDK.
+  <br />
 
-It supports isolated private **Personal Workspaces**, collaborative **Shared Workspaces** with strict role-based access control (`1 Admin` + up to `10 Members` per workspace), invitation workflows, Kanban drag-and-drop scheduling, monthly deadline calendars, deterministic productivity analytics, profile/preference management, and context-aware AI assistance.
-
----
-
-## 2. Project Description
-
-Modern individual contributors and small engineering teams need a unified workspace that enforces privacy on personal work while enabling structured collaboration on shared projects. TaskFlow AI solves this through:
-
-- **Account & Workspace Isolation:** Authenticated sessions (`ProtectedRoute` keyed per user identity) separate personal tasks, local storage caches, shared workspaces, and preferences across accounts.
-- **Role-Based Shared Collaboration:** Admins manage workspace membership, invitations (`Accept` / `Decline` / `Cancel`), activation/deactivation toggles, and Admin ownership transfers, while both Admins and active Members can create, edit, assign, and discuss tasks.
-- **Practical Server-Side AI:** Instead of exposing model keys or returning hardcoded responses in the browser, all Gemini requests pass through authenticated, rate-limited Express routes (`/api/ai/*`) that verify active workspace membership and ground prompts in authorized workspace tasks.
-
----
-
-## 3. Main Features
-
-Verified features implemented across the current codebase:
-
-- **User Authentication:** Email/Password registration and login via Firebase Authentication and/or Express + MongoDB JWT (`HS256`, `bcryptjs` password hashing), plus static offline demo fallback when no backend/Firebase endpoint is reachable.
-- **Firebase Google Sign-In:** Popup sign-in (`signInWithPopup`) with automatic redirect fallback (`signInWithRedirect` / `getRedirectResult`), session persistence, and explicit auth error translation (`firebaseAuthService.js`).
-- **Task Creation, Updating, Deletion & Status Management:** Create, edit, search, filter, and delete tasks with `Pending`, `In Progress`, and `Completed` statuses, `Low`/`Medium`/`High` priorities, due dates, estimated time, projects, tags, activity audit history, and comments.
-- **Project Management:** Workspace-scoped project creation and removal (`General`, `Website Redesign`, `Mobile App`, `API Platform` starters with hidden-marker deletion persistence) and per-project progress tracking (`ProjectsView.jsx`).
-- **Kanban Board:** 3-column HTML5 drag-and-drop board (`To Do` / `Pending`, `In Progress`, `Completed`) with per-column quick task creation and real-time completion timestamp updates (`KanbanBoard.jsx`).
-- **Calendar View:** Monthly calendar grid with timezone-safe `YYYY-MM-DD` date key parsing, month navigation (`Prev`, `Today`, `Next`), unscheduled task tray, and date-prefilled task creation (`CalendarView.jsx`).
-- **Analytics Dashboard:** Deterministic workspace KPI engine (`analyticsService.js`) computing Total Tasks, Completed, In Progress, Pending, Overdue, Completion Rate, Average Completion Time, and Active Days across preset/custom date ranges, rendered with interactive charts (`AnalyticsView.jsx`, `AnalyticsCharts.jsx`, `PieChart.jsx`).
-- **Personal & Shared Workspaces:** Create multiple Private Personal workspaces (`personal_{uid}` / `personal_{uid}_{id}`) or collaborative Shared workspaces (`shared_*`), plus rename, activate/deactivate workspace toggles, and delete controls (`WorkspaceManager.jsx`).
-- **Workspace Memberships & Role-Based Permissions:** Enforced maximum `1 Admin` and `10 Members` per shared workspace; Admins control invitations, member activation/deactivation, removal, and Admin role transfer; revoked/deactivated members receive `403` across APIs and Firestore rules.
-- **Task Assignment & Comments:** Shared tasks support `Assign To Member` selection in both create and edit flows (available to both Admin and active Members), a quick `Comment` trigger positioned between `View` and `Edit` on task cards, and full discussion/activity timelines on `/tasks/:id` (`TaskDetails.jsx`).
-- **Invitations & Collaboration:** Admins invite collaborators by email; invitees review and `Accept` or `Decline` pending invitations directly under **Workspaces** and in the **Notifications** dropdown.
-- **Notifications:** Live header notification badge & feed (`NotificationCenter.jsx`) surfacing pending workspace invitations, teammates' task comments (explicitly excluding your own sent comments), and due/overdue alerts controlled by user preferences.
-- **Profile & Settings:** Modular SaaS account hub (`frontend/src/components/profile/*`) displaying live workspace completion metrics, profile completeness, Edit Profile modal (`displayName`, `photoURL`), Account Security (Firebase password reset for email/password accounts), Active Workspace summary, persisted Preferences (`defaultWorkspaceId`, `dueAlertsEnabled`, `commentAlertsEnabled`), and Sign Out confirmation modal.
-- **Gemini AI Chat Assistant:** Context-aware conversational Q&A grounded in authorized workspace tasks (`AIAssistant.jsx`, `/api/ai/chat`).
-- **AI Goal / Task Breakdown:** Converts high-level goals into 4–8 ordered, editable draft tasks before saving (`POST /api/ai/breakdown`).
-- **AI Priority Analysis:** Evaluates urgency, deadlines, and impact to recommend `High`/`Medium`/`Low` priority with one-click apply (`POST /api/ai/analyze-priority`).
-- **AI Daily Planner:** Builds non-overlapping time-blocked work schedules from open workspace tasks (`Pending`/`In Progress`) within specified `startTime`, `endTime`, and `availableHours` (`POST /api/ai/generate-planner`).
+  <img src="./assets/screenshots/landing.png" width="95%" alt="TaskFlow AI Landing Page" />
+</div>
 
 ---
 
-## 4. Genuine Gemini AI Integration
+### ✍️ Table of Contents
 
-Gemini AI is integrated strictly on the **Express backend** using the official `@google/genai` SDK (`^3.7.0`) in [`backend/services/geminiService.js`](backend/services/geminiService.js) (default model `gemini-3.5-flash-lite`, configurable via `GEMINI_MODEL`).
-
-### Backend AI Route Prefix (`/api/ai`)
-
-All AI routes are mounted in [`backend/server.js`](backend/server.js) at `/api/ai` (`express.json({ limit: '100kb' })`) and defined in [`backend/routes/aiRoutes.js`](backend/routes/aiRoutes.js):
-
-| Method | Endpoint | Purpose | Protection & Validation |
-|---|---|---|---|
-| `POST` | `/api/ai/chat` | Conversational guidance scoped to active workspace tasks | `authMiddleware`, `15 req/min` rate limiter, active membership check, `message <= 1500` chars |
-| `POST` | `/api/ai/breakdown` | Breaks a goal into 4–8 structured actionable tasks | `authMiddleware`, `15 req/min` rate limiter, `3 <= goal.length <= 1000` |
-| `POST` | `/api/ai/analyze-priority` | Semantic priority/urgency scoring (`High`, `Medium`, `Low`) | `authMiddleware`, `15 req/min` rate limiter, task `title` required |
-| `POST` | `/api/ai/generate-planner` | Time-blocked schedule across open tasks (`schedule` JSON schema) | `authMiddleware`, `15 req/min` rate limiter, `0.5 <= availableHours <= 24`, `startTime`/`endTime` prompt if omitted |
-
-### API Key & Security Boundary
-- `GEMINI_API_KEY` is read exclusively in `backend/services/geminiService.js` via `process.env.GEMINI_API_KEY`.
-- The frontend (`frontend/src/services/aiService.js`) never receives or stores the Gemini API key and sends requests only with a verified Firebase ID token or backend JWT (`demo` unsigned tokens are rejected with `401`).
-- Missing `GEMINI_API_KEY` returns `503 AI_NOT_CONFIGURED` cleanly without synthetic template fallbacks.
+1. [💡 Project Overview](#-project-overview)
+2. [✨ Key Features](#-key-features)
+3. [📸 Screenshots Showcase](#-screenshots-showcase)
+4. [👩‍💻 Tech Stack, Architecture &amp; Gemini AI](#-tech-stack-architecture--gemini-ai)
+5. [📁 Project Folder Structure](#-project-folder-structure)
+6. [📦 Getting Started: Setup &amp; Running Instructions](#-getting-started-setup--running-instructions)
+7. [📡 API Documentation](#-api-documentation)
+8. [🔒 Security, Deployment &amp; QA Status](#-security-deployment--qa-status)
+9. [🤝 How to Contribute &amp; Report Issues](#-how-to-contribute--report-issues)
+10. [🔥 Conclusion &amp; Author](#-conclusion--author)
 
 ---
 
-## 5. Frontend & Backend Architecture
+## 💡 Project Overview
+
+**TaskFlow AI** bridges personal execution tracking and structured small-team collaboration inside a single modern SaaS workspace. Built on React + Vite on the frontend and Express.js + MongoDB + Firebase on the backend, it enforces clear privacy boundaries on **Personal Workspaces** while enabling multi-member workflows in **Shared Workspaces**.
+
+Instead of trusting browser clients with AI keys or static mock templates, TaskFlow AI proxies every **Google Gemini AI** request through authenticated, rate-limited Express routes (`/api/ai/*`) that check active workspace membership and ground responses in the user's real workspace tasks.
+
+---
+
+## ✨ Key Features
+
+- **🔐 Authentication & Account Isolation:**
+  - Email/Password registration & login via Firebase Authentication and/or Express MongoDB (`bcryptjs` + `HS256` JWT), plus static offline fallback when remote services are unreachable.
+  - Firebase Google Sign-In (`signInWithPopup` with `signInWithRedirect` fallback) and `ProtectedRoute` state keyed per user UID (`App.jsx`) so switching accounts isolates local caches completely.
+- **👥 Personal & Shared Workspaces with Role-Based Permissions:**
+  - Create multiple private **Personal Workspaces** (`personal_{uid}`) and collaborative **Shared Workspaces** (`shared_*`).
+  - Email invitation system (`Accept` / `Decline` / Admin `Cancel`) surfaced directly in **Workspaces** and **Notifications**.
+  - Enforced shared limits of **1 Admin** and up to **10 Members** per shared workspace; Admins can rename, activate/deactivate workspaces or members (`403` immediate block for deactivated accounts), remove members, or transfer Admin ownership.
+- **🗂️ Task CRUD, Assignment & Comment Collaboration:**
+  - Create, filter, search, update, and delete tasks with `Pending`, `In Progress`, and `Completed` statuses, `Low`/`Medium`/`High` priorities, due dates, estimated time, projects, tags, activity audit trails, and comments.
+  - Shared tasks include **Assign To Member** selection in both create and edit modals (usable by both Admin and active Members), quick **Comment** actions placed between `View` and `Edit` on task cards, and dedicated `/tasks/:id` detail pages.
+- **📌 Interactive Kanban Board & Calendar Schedule:**
+  - 3-column HTML5 drag-and-drop Kanban board (`To Do`, `In Progress`, `Completed`) with quick column task creation.
+  - Monthly Calendar grid (`CalendarView.jsx`) with timezone-safe `YYYY-MM-DD` date parsing, undated backlog tray, and date-prefilled task creation.
+- **📈 Deterministic Productivity Analytics:**
+  - Workspace KPI engine (`analyticsService.js`) computing Total Tasks, Completed, In Progress, Pending, Overdue, Completion Rate, Average Completion Time, and Active Days across preset/custom date ranges with interactive charts.
+- **🔔 Real-Time Style Notifications & Profile Settings:**
+  - Header notification feed (`NotificationCenter.jsx`) surfacing incoming workspace invitations, teammates' task comments (automatically excluding the sender's own comments), and preference-controlled due/overdue alerts.
+  - Modular **My Profile** hub (`components/profile/*`) showing real completion stats, completeness meter, Edit Profile modal (`displayName`, `photoURL`), password reset for password accounts, active workspace overview, persisted user preferences, and Sign Out confirmation.
+- **🤖 Server-Side Gemini AI Assistant (`@google/genai`):**
+  - **Workspace AI Chat:** Context-aware Q&A grounded in authorized workspace tasks (`/api/ai/chat`).
+  - **AI Goal Breakdown:** Splits high-level goals into 4–8 ordered editable deliverables (`/api/ai/breakdown`).
+  - **AI Priority Analysis:** Evaluates urgency, deadlines, and impact with one-click apply (`/api/ai/analyze-priority`).
+  - **AI Daily Planner:** Builds non-overlapping daily time-blocks across open workspace tasks within your start/end window and capacity hours (`/api/ai/generate-planner`).
+
+---
+
+## 📸 Screenshots Showcase
+
+All screenshots are stored under [`assets/screenshots/`](./assets/screenshots/) and presented in end-to-end user workflow order starting from the Landing Page.
+
+### 1. Landing Page
+![TaskFlow AI Landing Page](./assets/screenshots/landing.png)
+
+### 2. Dashboard Overview
+![TaskFlow AI Dashboard](./assets/screenshots/dashboard.png)
+
+### 3. Interactive Kanban Board
+![TaskFlow AI Kanban Board](./assets/screenshots/kanban.png)
+
+### 4. Calendar Schedule
+![TaskFlow AI Calendar Schedule](./assets/screenshots/calendar.png)
+
+### 5. Productivity Analytics
+![TaskFlow AI Productivity Analytics](./assets/screenshots/analytics.png)
+
+### 6. Workspaces & Team Collaboration
+![TaskFlow AI Workspaces & Team Collaboration](./assets/screenshots/workspace.png)
+
+### 7. Gemini AI Workspace Assistant
+![TaskFlow AI Assistant](./assets/screenshots/ai-assistant.png)
+
+### 8. Profile & Account Settings
+![TaskFlow AI Profile & Account Settings](./assets/screenshots/profile-settings.png)
+
+---
+
+## 👩‍💻 Tech Stack, Architecture & Gemini AI
+
+### 🛠️ Tech Stack
+| Layer | Technologies Used |
+|---|---|
+| **Frontend** | React `18.2.0`, Vite `5.0.8`, React Router DOM `6.20.0` (`HashRouter`), Tailwind CSS `3.3.6`, Axios `1.6.2`, Firebase Web SDK `13.4.0` |
+| **Backend** | Node.js, Express `4.18.2`, Mongoose `8.0.0`, `jsonwebtoken` `9.0.2`, `bcryptjs` `2.4.3`, `cors`, `dotenv` |
+| **AI SDK** | `@google/genai` `^3.7.0` (default model `gemini-3.5-flash-lite` configured via backend `GEMINI_MODEL`) |
+| **Databases** | MongoDB (`User` & `Task` collections), Cloud Firestore rules (`firestore.rules`), Git-ignored local workspace store (`backend/data/workspacesStore.json`) |
+
+### 🧠 Architecture Overview
 
 ```text
 +-------------------------------------------------------------------------+
 |                   React 18 + Vite Frontend (frontend/)                  |
 |  AuthContext + WorkspaceContext + Modular Pages & Components            |
-|  - Route guard per user UID (`ProtectedRoute` `key={userKey}`)          |
-|  - Direct Firebase Auth + optional Firestore real-time sync             |
-|  - Axios REST calls -> `/api/auth`, `/api/tasks`, `/api/workspaces`,    |
+|  - ProtectedRoute keyed by user identity (`key={userKey}`)              |
+|  - Firebase Auth (Google & Email/Password) + optional Firestore sync    |
+|  - Axios REST client -> `/api/auth`, `/api/tasks`, `/api/workspaces`,   |
 |    `/api/ai` (VITE_API_URL or `http://localhost:5000/api`)              |
 +-----------------------+------------------------------+------------------+
                         |                              |
@@ -93,81 +140,40 @@ All AI routes are mounted in [`backend/server.js`](backend/server.js) at `/api/a
 +----------------------------------------+   +----------------------------+
 |   Express.js Backend (backend/)        |   |   Firebase Project         |
 | - authMiddleware.js (RS256 & HS256)    |   |   (task-management-8455c)  |
-| - rateLimitMiddleware.js (15 req/min)  |   | - Firebase Auth (Google    |
-| - authController.js & taskController.js|   |   & Email/Password)        |
-| - workspaceRoutes.js (store + RBAC)    |   | - Firestore Rules Ready    |
-| - aiRoutes.js + geminiService.js       |   |   (`firestore.rules`)      |
-+-----------+---------------+------------+   +----------------------------+
+| - rateLimitMiddleware.js (15 req/min)  |   | - Firebase Authentication  |
+| - authController.js & taskController.js|   | - Firestore Security Rules |
+| - workspaceRoutes.js (RBAC & Invites)  |   |   (`firestore.rules`)      |
+| - aiRoutes.js + geminiService.js       |   +----------------------------+
++-----------+---------------+------------+
             |               |
             v               v
 +-------------------+   +----------------------------------+
-| MongoDB (Mongoose)|   | Backend JSON Persistence Store   |
+| MongoDB (Mongoose)|   | Backend JSON Workspace Store     |
 | - User collection |   | (git-ignored `backend/data/`)    |
 | - Task collection |   | - workspacesStore.json           |
-+-------------------+   | - userProfilesStore.json         |
-                        +----------------------------------+
++-------------------+   +----------------------------------+
 ```
 
----
-
-## 6. Technology Stack
-
-### Frontend (`frontend/package.json`)
-- **UI Library:** React `18.2.0`, React DOM `18.2.0`
-- **Routing:** React Router DOM `6.20.0` (`HashRouter`)
-- **Build Tooling:** Vite `5.0.8` with `@vitejs/plugin-react` `4.2.1`
-- **Styling:** Tailwind CSS `3.3.6`, PostCSS `8.4.32`, Autoprefixer `10.4.16`
-- **HTTP & Cloud SDK:** Axios `1.6.2`, Firebase Web SDK `13.4.0`
-
-### Backend (`backend/package.json`)
-- **Runtime & Framework:** Node.js, Express `4.18.2`
-- **AI SDK:** `@google/genai` `^3.7.0`
-- **Database ODM:** Mongoose `8.0.0` (MongoDB)
-- **Authentication & Security:** `jsonwebtoken` `9.0.2`, `bcryptjs` `2.4.3`, `cors` `2.8.5`, `dotenv` `16.3.1`
-- **Dev Tooling:** `nodemon` `3.0.1`
+### ✨ Genuine Gemini AI Boundary
+- `GEMINI_API_KEY` is read **exclusively on the backend** inside [`backend/services/geminiService.js`](./backend/services/geminiService.js) and is never placed in `VITE_*` frontend variables or compiled Vite bundles.
+- All four routes under `/api/ai` (`backend/routes/aiRoutes.js`, capped at `100kb` JSON body) enforce:
+  1. Valid Firebase RS256 ID token or backend HS256 JWT (`401` rejects missing/malformed/unsigned demo tokens).
+  2. Sliding-window per-user rate limit (`15 requests / 60s` via `rateLimitMiddleware.js`, returning `429 RATE_LIMITED`).
+  3. Active workspace membership authorization (`workspaceAuthService.js`, returning `403 WORKSPACE_FORBIDDEN` for non-members or deactivated accounts).
+  4. Missing `GEMINI_API_KEY` returns `503 AI_NOT_CONFIGURED` cleanly without fake static templates.
 
 ---
 
-## 7. Application Screenshots
-
-All screenshots below are stored under [`assets/screenshots/`](assets/screenshots/) and shown in end-to-end workflow order.
-
-### 1. Landing Page
-![TaskFlow AI Landing Page](assets/screenshots/landing.png)
-
-### 2. Dashboard Overview
-![TaskFlow AI Dashboard](assets/screenshots/dashboard.png)
-
-### 3. Interactive Kanban Board
-![TaskFlow AI Kanban Board](assets/screenshots/kanban.png)
-
-### 4. Calendar Schedule
-![TaskFlow AI Calendar](assets/screenshots/calendar.png)
-
-### 5. Productivity Analytics
-![TaskFlow AI Analytics](assets/screenshots/analytics.png)
-
-### 6. Workspaces & Team Collaboration
-![TaskFlow AI Workspaces](assets/screenshots/workspace.png)
-
-### 7. Gemini AI Workspace Assistant
-![TaskFlow AI Assistant](assets/screenshots/ai-assistant.png)
-
-### 8. Profile & Account Settings
-![TaskFlow AI Profile & Settings](assets/screenshots/profile-settings.png)
-
----
-
-## 8. Project Folder Structure
+## 📁 Project Folder Structure
 
 ```text
 Task-Management/
 ├── .github/
 │   └── workflows/
 │       └── deploy.yml                   # GitHub Actions workflow deploying frontend/dist to Pages
-├── .gitignore                           # Excludes .env, node_modules, dist, backend/data
+├── .gitignore                           # Excludes .env, node_modules, dist, coverage, backend/data
 ├── assets/
-│   └── screenshots/                     # Real application UI screenshots
+│   └── screenshots/                     # Real application UI screenshots (landing page first)
 │       ├── landing.png
 │       ├── dashboard.png
 │       ├── kanban.png
@@ -177,161 +183,177 @@ Task-Management/
 │       ├── ai-assistant.png
 │       └── profile-settings.png
 ├── backend/
-│   ├── config/
-│   │   └── db.js                        # Non-blocking MongoDB Mongoose connection
+│   ├── config/db.js                     # Non-blocking MongoDB Mongoose connection
 │   ├── controllers/
 │   │   ├── authController.js            # Register, login, Google auth, profile & preferences
-│   │   └── taskController.js            # Task CRUD, comments, validation & ObjectId guards
+│   │   └── taskController.js            # Task CRUD, comments, ObjectId & enum validation guards
 │   ├── middleware/
 │   │   ├── authMiddleware.js            # Firebase RS256 ID token + backend HS256 JWT verification
-│   │   └── rateLimitMiddleware.js       # Per-user 15 req/min sliding window limiter for AI routes
+│   │   └── rateLimitMiddleware.js       # Per-user 15 req/min limiter for /api/ai
 │   ├── models/
-│   │   ├── Task.js                      # Mongoose Task schema with comments & activity history
-│   │   └── User.js                      # Mongoose User schema with preferences
+│   │   ├── Task.js                      # Mongoose Task schema with comments & activities
+│   │   └── User.js                      # Mongoose User schema with saved preferences
 │   ├── routes/
-│   │   ├── aiRoutes.js                  # /api/ai/* endpoints (chat, breakdown, priority, planner)
+│   │   ├── aiRoutes.js                  # /api/ai/* endpoints
 │   │   ├── authRoutes.js                # /api/auth/* endpoints
 │   │   ├── taskRoutes.js                # /api/tasks/* endpoints
-│   │   └── workspaceRoutes.js           # /api/workspaces/* multi-user RBAC & invitation routes
+│   │   └── workspaceRoutes.js           # /api/workspaces/* RBAC, invites & tasks endpoints
 │   ├── services/
 │   │   ├── geminiService.js             # Google GenAI SDK prompts, schemas & error mapping
 │   │   └── workspaceAuthService.js      # Workspace authorization & task context loader for AI
 │   ├── .env.example                     # Backend environment variable template
 │   ├── package.json
-│   └── server.js                        # Express app entry point
+│   └── server.js                        # Express server entry point (port 5000)
 ├── frontend/
-│   ├── public/
-│   │   └── favicon.svg
+│   ├── public/favicon.svg
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── AIAssistant.jsx          # 4-mode Gemini AI UI (Chat, Breakdown, Priority, Planner)
-│   │   │   ├── AnalyticsCharts.jsx      # Analytics visualizations
+│   │   │   ├── AnalyticsCharts.jsx      # Charts & metrics visualizations
 │   │   │   ├── AnalyticsView.jsx        # Workspace KPI dashboard & filters
 │   │   │   ├── AuthBackground.jsx
-│   │   │   ├── CalendarView.jsx         # Monthly calendar & undated tasks drawer
+│   │   │   ├── CalendarView.jsx         # Monthly deadline calendar & undated tray
 │   │   │   ├── KanbanBoard.jsx          # Drag-and-drop 3-column task board
 │   │   │   ├── Logo.jsx
 │   │   │   ├── NotificationCenter.jsx   # Invitations, teammate comments & due alerts
 │   │   │   ├── PieChart.jsx
 │   │   │   ├── ProjectsView.jsx
 │   │   │   ├── Sidebar.jsx
-│   │   │   ├── TaskCard.jsx             # Card actions (View -> Comment -> Edit), assignee badge
-│   │   │   ├── TaskForm.jsx             # Create/edit task modal with shared assignee picker
+│   │   │   ├── TaskCard.jsx             # View -> Comment -> Edit action bar & assignee badge
+│   │   │   ├── TaskForm.jsx             # Task modal with shared Assign To Member selector
 │   │   │   ├── TopNavbar.jsx
-│   │   │   ├── WorkspaceManager.jsx     # Workspace creation, roles, invites & member management
-│   │   │   └── profile/                 # Modular Profile & Settings components & utilities
-│   │   ├── config/
-│   │   │   └── firebase.js              # Firebase Auth + Firestore initialization
+│   │   │   ├── WorkspaceManager.jsx     # Personal/Shared creation, invites & member admin UI
+│   │   │   └── profile/                 # Modular Profile & Settings cards & EditProfileModal
+│   │   ├── config/firebase.js           # Firebase Auth & Firestore setup
 │   │   ├── context/
-│   │   │   ├── AuthContext.jsx          # Multi-provider session & preferences state
-│   │   │   └── WorkspaceContext.jsx     # Multi-workspace, tasks, projects & invitations state
-│   │   ├── pages/
-│   │   │   ├── Dashboard.jsx            # Main application shell & tab router
-│   │   │   ├── LandingPage.jsx          # Public marketing landing page
-│   │   │   ├── Login.jsx
-│   │   │   ├── Register.jsx
-│   │   │   └── TaskDetails.jsx          # Dedicated task discussion & activity log view
-│   │   ├── services/
-│   │   │   ├── aiService.js             # Authenticated HTTP client for /api/ai/*
-│   │   │   ├── analyticsService.js      # Deterministic analytics computation engine
-│   │   │   ├── api.js                   # Axios client for /api/auth, /api/tasks, /api/workspaces
-│   │   │   ├── firebaseAuthService.js   # Firebase Google & Email/Password Auth helpers
-│   │   │   ├── migrationService.js      # Local workspace task migration helpers
-│   │   │   └── workspaceService.js      # Workspace CRUD & Firestore/REST coordination
-│   │   ├── utils/
-│   │   │   ├── googleOAuth.js
-│   │   │   └── taskStorage.js           # Per-UID isolated localStorage helpers
+│   │   │   ├── AuthContext.jsx          # Multi-provider auth & preferences state
+│   │   │   └── WorkspaceContext.jsx     # Workspaces, invitations, tasks & projects state
+│   │   ├── pages/                       # LandingPage, Login, Register, Dashboard, TaskDetails
+│   │   ├── services/                    # aiService, analyticsService, api, firebaseAuthService, workspaceService
+│   │   ├── utils/                       # googleOAuth, taskStorage (per-UID storage keys)
 │   │   ├── App.jsx
 │   │   ├── index.css
 │   │   └── main.jsx
-│   ├── .env.example                     # Frontend Firebase/API template
+│   ├── .env.example                     # Frontend Firebase/API environment template
 │   ├── index.html
 │   ├── package.json
 │   ├── tailwind.config.js
 │   └── vite.config.js
-├── firestore.rules                      # Strict Firestore security rules for workspaces/members/invites
-├── FIREBASE_SETUP.md                    # Firebase & GitHub Pages setup instructions
+├── firestore.rules                      # Strict Firestore security rules
+├── FIREBASE_SETUP.md                    # Firebase Auth, Firestore & GitHub Pages guide
 ├── TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md
 └── README.md
 ```
 
 ---
 
-## 9. Authentication and Authorization
+## 📦 Getting Started: Setup & Running Instructions
 
-- **Frontend Auth Modes ([`AuthContext.jsx`](frontend/src/context/AuthContext.jsx)):**
-  - Attempts Firebase Email/Password authentication first when `VITE_FIREBASE_*` keys are configured, or Google Sign-In via [`firebaseAuthService.js`](frontend/src/services/firebaseAuthService.js).
-  - Falls back to the Express `/api/auth` backend (MongoDB + `bcryptjs` + JWT) when reachable.
-  - Uses local offline demo session tokens (`taskflow-demo-jwt-*`) only when both Firebase Auth and the backend API are unreachable; backend middleware rejects demo tokens with `401` on protected AI/DB endpoints.
-- **Backend Token Verification ([`authMiddleware.js`](backend/middleware/authMiddleware.js)):**
-  - Automatically verifies Firebase ID tokens (`RS256` against Google public certificates for `FIREBASE_PROJECT_ID`) or local Express JWTs (`HS256` against `JWT_SECRET`).
-  - Missing, malformed, expired, or unsigned tokens return `401 UNAUTHENTICATED`.
-- **Workspace & Role Authorization ([`workspaceRoutes.js`](backend/routes/workspaceRoutes.js), [`workspaceAuthService.js`](backend/services/workspaceAuthService.js), [`firestore.rules`](firestore.rules)):**
-  - Enforces active membership (`status !== 'deactivated'`) across task CRUD, comments, project changes, and Gemini AI endpoints (`403`).
-  - Admin-only operations (invite member, cancel invite, rename/delete workspace, activate/deactivate members, transfer Admin ownership) are blocked for non-admin members (`403`).
+### 🚀 Prerequisites
+- **Node.js** `v18+` (verified on `v24.16.0`) and **npm**
+- **MongoDB** (Local `mongod` or MongoDB Atlas URI — required for `/api/auth` & `/api/tasks` MongoDB persistence)
+- **Google Gemini API Key** (required for `/api/ai/*` endpoints)
+- **Firebase Web App Credentials** (required for Firebase Google Sign-In & Firebase Auth; see [`FIREBASE_SETUP.md`](./FIREBASE_SETUP.md))
+
+### 🛠️ Installation & Configuration
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/kumaran247/Task-Management.git
+   cd Task-Management
+   ```
+
+2. **Backend Setup (`http://localhost:5000`):**
+   ```bash
+   cd backend
+   npm install
+   cp .env.example .env
+   ```
+   Configure `backend/.env` (never commit `.env`):
+   ```env
+   PORT=5000
+   NODE_ENV=development
+   MONGODB_URI=mongodb://localhost:27017/taskflow
+   JWT_SECRET=replace_with_strong_random_secret
+   FIREBASE_PROJECT_ID=task-management-8455c
+   GEMINI_API_KEY=your_gemini_api_key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
+   Start the backend server:
+   ```bash
+   npm run dev   # nodemon server.js
+   # or
+   npm start     # node server.js
+   ```
+
+3. **Frontend Setup (`http://localhost:3000`):**
+   Open a new terminal in `frontend/`:
+   ```bash
+   cd frontend
+   npm install
+   cp .env.example .env
+   ```
+   Configure `frontend/.env`:
+   ```env
+   VITE_FIREBASE_API_KEY=your_api_key
+   VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=task-management-8455c
+   VITE_FIREBASE_STORAGE_BUCKET=your_bucket
+   VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+   VITE_FIREBASE_APP_ID=your_app_id
+   # Optional when running Express outside default localhost:5000:
+   # VITE_API_URL=http://localhost:5000/api
+   ```
+   Run the Vite dev server or production build:
+   ```bash
+   npm run dev       # Vite dev server on http://localhost:3000 (per frontend/vite.config.js)
+   npm run build     # Production build -> frontend/dist/
+   npm run preview   # Preview compiled frontend/dist bundle
+   ```
 
 ---
 
-## 10. Database Architecture
+## 📡 API Documentation
 
-TaskFlow AI supports three coordinated persistence layers:
+Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token or backend JWT).
 
-1. **MongoDB (`backend/config/db.js`, `models/User.js`, `models/Task.js`):**
-   - `User`: `name`, `email` (unique, lowercase), `password` (`bcryptjs` hashed), `role`, `photoURL`, `preferences` (`defaultWorkspaceId`, `dueAlertsEnabled`, `commentAlertsEnabled`).
-   - `Task`: `title`, `description`, `status` (`Pending` | `In Progress` | `Completed`), `priority` (`Low` | `Medium` | `High`), `dueDate`, `project`, `tags`, `estimatedTime`, `comments`, `activities`, `userId` (`ObjectId` ref `User`).
-   - Fail-fast `503 DATABASE_UNAVAILABLE` guard returns immediately when MongoDB is disconnected rather than hanging on Mongoose buffering.
-2. **Cloud Firestore (`firestore.rules`, `FIREBASE_SETUP.md`):**
-   - Document hierarchy: `users/{uid}`, `workspaces/{workspaceId}` (`personal_{uid}` / `shared_*`), subcollections `members/{uid}`, `projects/{projectId}`, `tasks/{taskId}`, and top-level `invitations/{invitationId}`.
-   - Governed by strict `firestore.rules` validating authentication, personal isolation, active member status, valid pending invitations on join, max-1 Admin transfer, and zero wildcard `allow read, write: if true` rules.
-3. **Backend JSON Workspace Store (`backend/data/workspacesStore.json`, git-ignored):**
-   - Stores shared workspaces, invitations, workspace tasks, and workspace projects for local/backend Express sessions when Firestore is disabled.
+### 🔑 Auth & Profile (`/api/auth`)
+- `POST /api/auth/register` — Register MongoDB user & issue JWT
+- `POST /api/auth/login` — Authenticate credentials & issue JWT
+- `POST /api/auth/google` — Sync/sign in user record
+- `GET /api/auth/profile` *(Auth)* — Retrieve profile & user preferences
+- `PUT /api/auth/profile` *(Auth)* — Update `name`/`displayName` & `http(s)` `photoURL`
+- `PUT /api/auth/preferences` *(Auth)* — Persist `defaultWorkspaceId`, `dueAlertsEnabled`, `commentAlertsEnabled`
 
----
-
-## 11. API Overview
-
-All protected routes require `Authorization: Bearer <token>` (Firebase ID token or backend JWT).
-
-### Health
-- `GET /` — Returns `{ message: "Task Management API is running" }`
-
-### Authentication & Profile (`/api/auth`)
-- `POST /api/auth/register` — Create MongoDB user & issue JWT
-- `POST /api/auth/login` — Verify credentials & issue JWT
-- `POST /api/auth/google` — Sign in / provision MongoDB user record
-- `GET /api/auth/profile` *(Auth)* — Fetch user profile & saved preferences
-- `PUT /api/auth/profile` *(Auth)* — Update `name`/`displayName` & `http(s)` `photoURL` (email modification rejected with `400`)
-- `PUT /api/auth/preferences` *(Auth)* — Update `defaultWorkspaceId`, `dueAlertsEnabled`, `commentAlertsEnabled`
-
-### Personal Tasks — MongoDB (`/api/tasks`)
-- `GET /api/tasks` *(Auth)* — Query tasks (`?status=&priority=&project=&tag=&search=`) scoped to authenticated `userId`
-- `GET /api/tasks/:id` *(Auth)* — Get single task (with `ObjectId` & ownership checks)
+### 📝 Personal MongoDB Tasks (`/api/tasks`)
+- `GET /api/tasks` *(Auth)* — Query tasks (`?status=&priority=&project=&tag=&search=`)
+- `GET /api/tasks/:id` *(Auth)* — Get single task (with `ObjectId` & user isolation checks)
 - `POST /api/tasks` *(Auth)* — Create task
-- `PUT /api/tasks/:id` *(Auth)* — Update task & append activity log
-- `POST /api/tasks/:id/comments` *(Auth)* — Append comment & activity log
+- `PUT /api/tasks/:id` *(Auth)* — Update task & log status/priority activity
+- `POST /api/tasks/:id/comments` *(Auth)* — Add embedded comment & activity entry
 - `DELETE /api/tasks/:id` *(Auth)* — Delete task
 
-### Workspaces, Invitations & Shared Collaboration (`/api/workspaces`)
-- `GET /api/workspaces` *(Auth)* — List user workspaces, pending invitations for account email, and workspace invitations
-- `POST /api/workspaces` *(Auth)* — Create personal or shared workspace (sending initial invitations)
+### 👥 Shared Workspaces & Collaboration (`/api/workspaces`)
+- `GET /api/workspaces` *(Auth)* — List user workspaces & pending invitations
+- `POST /api/workspaces` *(Auth)* — Create Personal or Shared workspace
 - `PATCH /api/workspaces/:workspaceId` *(Auth, Admin)* — Rename / update workspace description
-- `DELETE /api/workspaces/:workspaceId` *(Auth, Admin)* — Delete workspace and scoped data
-- `POST /api/workspaces/:workspaceId/invitations` *(Auth, Admin)* — Invite member by email (enforces max 10 non-admin members & max 1 Admin)
+- `DELETE /api/workspaces/:workspaceId` *(Auth, Admin)* — Delete workspace
+- `POST /api/workspaces/:workspaceId/invitations` *(Auth, Admin)* — Send member invitation (max 10 non-admin members, 1 Admin)
 - `POST /api/workspaces/invitations/:invitationId/accept` *(Auth, Invitee)* — Accept pending invitation
 - `POST /api/workspaces/invitations/:invitationId/decline` *(Auth, Invitee)* — Decline pending invitation
 - `DELETE /api/workspaces/invitations/:invitationId` *(Auth, Admin)* — Cancel pending invitation
 - `PATCH /api/workspaces/:workspaceId/members/:memberUid/status` *(Auth, Admin)* — Activate or deactivate member
-- `POST /api/workspaces/:workspaceId/transfer-admin` *(Auth, Admin)* — Transfer single Admin ownership to another active member
-- `DELETE /api/workspaces/:workspaceId/members/:memberUid` *(Auth, Admin or Self)* — Remove member or leave workspace
-- `GET /api/workspaces/:workspaceId/data` *(Auth, Active Member)* — Load workspace tasks & projects
-- `POST /api/workspaces/:workspaceId/tasks` *(Auth, Active Member)* — Create shared task (supports `assignedToUid`/`Name`/`Email`)
-- `PUT /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Active Member)* — Update shared task & log status/assignee activity
-- `POST /api/workspaces/:workspaceId/tasks/:taskId/comments` *(Auth, Active Member)* — Post task comment
-- `DELETE /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Active Member)* — Delete workspace task
-- `POST /api/workspaces/:workspaceId/projects` *(Auth, Active Member)* — Create workspace project
-- `DELETE /api/workspaces/:workspaceId/projects` *(Auth, Active Member)* — Delete project or hide starter project
+- `POST /api/workspaces/:workspaceId/transfer-admin` *(Auth, Admin)* — Transfer single Admin ownership
+- `DELETE /api/workspaces/:workspaceId/members/:memberUid` *(Auth, Admin or Self)* — Remove member or self-leave
+- `GET /api/workspaces/:workspaceId/data` *(Auth, Active Member)* — Fetch workspace tasks & projects
+- `POST /api/workspaces/:workspaceId/tasks` *(Auth, Active Member)* — Create shared task (`assignedToUid`/`Name`/`Email`)
+- `PUT /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Active Member)* — Update shared task
+- `POST /api/workspaces/:workspaceId/tasks/:taskId/comments` *(Auth, Active Member)* — Post shared task comment
+- `DELETE /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Active Member)* — Delete shared task
+- `POST /api/workspaces/:workspaceId/projects` *(Auth, Active Member)* — Add project
+- `DELETE /api/workspaces/:workspaceId/projects` *(Auth, Active Member)* — Remove/hide project
 
-### Gemini AI (`/api/ai`)
+### 🤖 Gemini AI (`/api/ai`)
 - `POST /api/ai/chat` *(Auth, 15/min, Workspace Scoped)*
 - `POST /api/ai/breakdown` *(Auth, 15/min, Workspace Scoped)*
 - `POST /api/ai/analyze-priority` *(Auth, 15/min, Workspace Scoped)*
@@ -339,157 +361,57 @@ All protected routes require `Authorization: Bearer <token>` (Firebase ID token 
 
 ---
 
-## 12. Environment Variables and Configuration
+## 🔒 Security, Deployment & QA Status
 
-Use the provided `.env.example` templates and never commit actual `.env` files.
-
-### Backend (`backend/.env` from [`backend/.env.example`](backend/.env.example))
-```env
-PORT=5000
-NODE_ENV=development
-MONGODB_URI=mongodb://localhost:27017/taskflow
-JWT_SECRET=replace_with_strong_random_secret
-
-FIREBASE_PROJECT_ID=task-management-8455c
-
-# Server-side only — never expose in frontend environment variables
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.5-flash-lite
-```
-
-### Frontend (`frontend/.env` from [`frontend/.env.example`](frontend/.env.example))
-```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-
-# Optional backend API base URL (defaults to http://localhost:5000/api on localhost)
-# VITE_API_URL=http://localhost:5000/api
-```
+- **Secret Protection:** `.env`, `backend/data/`, `node_modules/`, and `frontend/dist/` are excluded via [`.gitignore`](./.gitignore); only placeholder `.env.example` templates are tracked.
+- **Deployment Status:**
+  - **Frontend:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) builds `frontend/dist` with repository secrets (`VITE_FIREBASE_*`) and deploys via GitHub Pages (configure **Settings → Pages → Source: GitHub Actions**).
+  - **Backend:** Requires hosting `backend/` on a Node.js host (Render, Railway, Fly.io, or VPS) with `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY`, plus setting `VITE_API_URL` in frontend build secrets.
+  - **Cloud Firestore:** [`firestore.rules`](./firestore.rules) enforces strict authentication/membership/role rules and must be published once Cloud Firestore API is enabled in Firebase Console (`task-management-8455c`).
+- **QA & Testing Summary ([`TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md`](./TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md)):**
+  - **Isolated MongoDB CRUD (`12/12` PASS):** User registration/login, profile & preference persistence, filtered queries, comments, cross-user `404` isolation, invalid `ObjectId`/`enum` `400` validation, and AI grounding.
+  - **5-Account Multi-User Flow (`PASS`):** Verified registration, RBAC invitations, max `1 Admin / 10 Members` limits, deactivation/reactivation (`403`/`200`), Admin role transfer, assigned tasks, comments, `NotificationCenter` self-comment exclusion, deterministic analytics, component SSR rendering, and all 4 live Gemini AI endpoints.
+  - **AI Security & Build Checks (`9/9` PASS):** Verified `vite build` (`frontend/dist/`), backend `node --check`, rate limiting (`429`), strict token guards (`401`/`403`), and clean bundle hygiene.
+  - **Known Limitations:** Automated live Chrome DevTools browser walkthrough (`DevToolsActivePort` inactive on host Chrome) and live Cloud Firestore network rules execution (`403` Cloud Firestore API disabled in `task-management-8455c`) remain environment prerequisites.
 
 ---
 
-## 13. Local Installation Instructions
+## 🤝 How to Contribute & Report Issues
 
-### Prerequisites
-- Node.js `v18+` (verified with `v24.16.0`) and `npm`
-- MongoDB local server or MongoDB Atlas URI (optional if running workspace/Firebase features only, required for `/api/auth` & `/api/tasks` persistence)
-- Git
-- Google Gemini API key (required for `/api/ai/*` endpoints)
+### 🤝 Contributing
+1. **Fork the repository.**
+2. **Create a feature branch:**
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+3. **Commit your changes:**
+   ```bash
+   git commit -m "feat: add meaningful improvement"
+   ```
+4. **Push to your branch:**
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+5. **Open a Pull Request** describing what changed and how it was verified.
 
-```bash
-git clone https://github.com/kumaran247/Task-Management.git
-cd Task-Management
-```
-
----
-
-## 14. Backend Setup
-
-```bash
-cd backend
-npm install
-cp .env.example .env
-# Edit backend/.env with your MONGODB_URI, JWT_SECRET, FIREBASE_PROJECT_ID, and GEMINI_API_KEY
-```
-
-Run in development or production mode:
-```bash
-npm run dev    # nodemon server.js
-# or
-npm start      # node server.js
-```
-The Express server listens on `http://localhost:5000`.
+### 🐛 Reporting Issues
+If you run into setup issues or bugs, check or open an issue in [GitHub Issues](https://github.com/kumaran247/Task-Management/issues) with:
+- Clear title and reproduction steps
+- Environment details (OS, Node.js version, browser)
+- Relevant console/server error logs
 
 ---
 
-## 15. Frontend Setup
+## 🔥 Conclusion & Author
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-# Edit frontend/.env with your Firebase Web App credentials (and optional VITE_API_URL)
-npm run dev
-```
-Per [`frontend/vite.config.js`](frontend/vite.config.js), the Vite development server starts on `http://localhost:3000`.
+Thank you for exploring **TaskFlow AI**! Built to unify clean UI workflows, isolated multi-workspace collaboration, and genuine server-side Gemini AI assistance.
 
----
+- **Author:** Kumaran R T
+- **GitHub:** https://github.com/kumaran247
+- **Repository:** https://github.com/kumaran247/Task-Management
+- **LinkedIn:** https://www.linkedin.com/in/kumaran24/
+- **License:** ISC (see [`backend/package.json`](./backend/package.json); no separate root `LICENSE` file is included yet)
 
-## 16. Running the Application
-
-1. Start MongoDB (optional if using only shared workspace store / Firebase Auth).
-2. Start the backend from `backend/` (`npm run dev` on port `5000`).
-3. Start the frontend from `frontend/` (`npm run dev` on port `3000`).
-4. Open `http://localhost:3000` in your browser. On `localhost`/`127.0.0.1`, [`frontend/src/services/api.js`](frontend/src/services/api.js) and [`frontend/src/services/aiService.js`](frontend/src/services/aiService.js) automatically target `http://localhost:5000/api` unless overridden via `VITE_API_URL`.
-
----
-
-## 17. Building the Frontend
-
-```bash
-cd frontend
-npm run build
-```
-Vite compiles the production bundle into `frontend/dist/` (`assets/index.js`, `assets/index.css`, `index.html`). To preview locally:
-```bash
-npm run preview
-```
-
----
-
-## 18. Deployment Architecture and Current Deployment Status
-
-| Layer | Current Status | Notes & Requirements |
-|---|---|---|
-| **Frontend (GitHub Pages)** | **Workflow Configured** | [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs `npm ci && npm run build` inside `frontend/` using GitHub Repository Secrets (`VITE_FIREBASE_*`) and deploys `frontend/dist` to GitHub Pages on push to `main`. |
-| **Backend (`Express + Gemini + MongoDB`)** | **Not Hosted / Local Only** | GitHub Pages serves static assets only. Production deployments of `/api/auth`, `/api/tasks`, `/api/workspaces`, and `/api/ai` require hosting `backend/` on a Node.js host (e.g., Render, Railway, Fly.io, or VPS) with `GEMINI_API_KEY`, `JWT_SECRET`, `MONGODB_URI`, and setting `VITE_API_URL` in frontend build secrets. |
-| **Cloud Firestore (`task-management-8455c`)** | **Pending Console Activation** | Verified via Firebase CLI (`15.37.0`): `Cloud Firestore API` currently returns `HTTP 403` (not yet enabled in Firebase Console), so [`firestore.rules`](firestore.rules) must be published after creating the `(default)` Firestore database. |
-
----
-
-## 19. Security Considerations
-
-- **Secret Hygiene:** `backend/.env`, `frontend/.env`, `backend/data/`, and `node_modules/` are excluded via [`.gitignore`](.gitignore). `GEMINI_API_KEY` is never exposed in `VITE_*` variables or client bundles.
-- **Strict Token Validation:** Protected backend endpoints verify RS256 Firebase ID tokens or HS256 JWTs and reject unsigned demo tokens (`taskflow-demo-jwt-*`) with `401`.
-- **Rate Limiting & Payload Caps:** `/api/ai/*` limits payload bodies to `100kb` and enforces `15 requests / 60 seconds` per user (`429 RATE_LIMITED`).
-- **Workspace Isolation & Deactivation:** Cross-user personal data and deactivated shared workspace members are denied (`403` / `404`), and [`firestore.rules`](firestore.rules) contains strict role/membership checks without permissive wildcard rules.
-- **Note on Local Development JWT Fallback:** [`authController.js`](backend/controllers/authController.js) and [`authMiddleware.js`](backend/middleware/authMiddleware.js) include a development fallback secret if `JWT_SECRET` is unset; always set a strong random `JWT_SECRET` in `backend/.env` for any deployed environment.
-
----
-
-## 20. Testing and QA Status
-
-Comprehensive QA documentation is recorded in [`TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md`](TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md).
-
-- **Isolated MongoDB CRUD & Auth Verification (`12/12` checks PASS):** Verified real `User` & `Task` persistence, filters, comments, activity logs, cross-user `404` isolation, invalid `ObjectId` (`400`), invalid enum validation (`400`), and live AI Chat grounded in MongoDB tasks against isolated `mongod.exe 8.3`.
-- **5-Account Multi-User End-to-End Test (`PASS`):** Verified full lifecycle across 5 accounts (`ravi@gmail.com`, `kumar@gmail.com`, `mukesh@gmail.com`, `priya@gmail.com`, `anita@gmail.com`) covering registration, logins, profiles/preferences, private personal isolation, shared invitations (`Accept`/`Decline`/cancel/hijack block), max `1 Admin` / `10 Members` enforcement, deactivate/reactivate (`403`/`200`), Admin role transfer, member self-leave, assigned tasks, comments, `NotificationCenter` self-comment exclusion, deterministic `analyticsService`, SSR rendering (`TaskCard`, `KanbanBoard`, `CalendarView`, `ProfileOverviewCard`), and all 4 live Gemini endpoints.
-- **AI Backend Security & Bundle Hygiene (`9/9` checks PASS):** Verified `401`, `403`, `400`, `429`, `503 AI_NOT_CONFIGURED` behavior and zero secret leakage in compiled bundles.
-- **Frontend Production Build:** Verified clean `vite build` output with exit code `0`.
-
----
-
-## 21. Known Limitations
-
-- **Live Chrome DevTools Browser E2E:** Host Chrome `158.0.8127.108` did not have `DevToolsActivePort` remote debugging enabled during automated QA, so live browser DOM interaction and desktop/tablet/mobile viewport overflow assertions were verified via Vite SSR/component tests and manual UI inspection rather than live Chrome DevTools MCP capture.
-- **Cloud Firestore Live Execution:** Cloud Firestore API is not yet enabled on `task-management-8455c` (`403`), so shared-workspace backend persistence ran against the Express JSON workspace store (`backend/data/workspacesStore.json`) while `firestore.rules` passed static verification.
-
----
-
-## 22. Future Improvements
-
-- Enable Cloud Firestore API in Firebase Console for `task-management-8455c` and deploy `firestore.rules` for real-time cloud multi-client sync.
-- Run live Chrome DevTools E2E and responsive viewport regression tests across all desktop, tablet, and mobile breakpoints.
-- Host the Express backend with managed MongoDB Atlas and configure `VITE_API_URL` in GitHub Actions Secrets so hosted GitHub Pages users can invoke live Gemini AI endpoints.
-
----
-
-## 23. Author & Repository Links
-
-**Kumaran R T**
-- Repository: https://github.com/kumaran247/Task-Management
-- GitHub Profile: https://github.com/kumaran247
-- LinkedIn: https://www.linkedin.com/in/kumaran24/
+<div align="center">
+  ⭐ <strong>If you found this project helpful, please consider giving it a star on GitHub!</strong> ⭐
+</div>
