@@ -151,16 +151,6 @@ All screenshots are stored under [`assets/screenshots/`](./assets/screenshots/) 
 +-------------------+   +----------------------------------+
 ```
 
-### ✨ Genuine Gemini AI Boundary
-- `GEMINI_API_KEY` is read **exclusively on the backend** inside [`backend/services/geminiService.js`](./backend/services/geminiService.js) and is never placed in `VITE_*` frontend variables or compiled Vite bundles.
-- All four routes under `/api/ai` (`backend/routes/aiRoutes.js`, capped at `100kb` JSON body) enforce:
-  1. Valid Firebase RS256 ID token or backend HS256 JWT (`401` rejects missing/malformed/unsigned demo tokens).
-  2. Sliding-window per-user rate limit (`15 requests / 60s` via `rateLimitMiddleware.js`, returning `429 RATE_LIMITED`).
-  3. Active workspace membership authorization (`workspaceAuthService.js`, returning `403 WORKSPACE_FORBIDDEN` for non-members or deactivated accounts).
-  4. Missing `GEMINI_API_KEY` returns `503 AI_NOT_CONFIGURED` cleanly without fake static templates.
-
----
-
 ## 📁 Project Folder Structure
 
 ```text
