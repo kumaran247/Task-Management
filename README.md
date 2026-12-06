@@ -160,6 +160,9 @@ Task-Management/
 │       └── deploy.yml                   # GitHub Actions workflow deploying frontend/dist to Pages
 ├── .gitignore                           # Excludes .env, node_modules, dist, coverage, backend/data
 ├── assets/
+│   ├── favicon.svg                      # Static app favicon for root GitHub Pages bundle
+│   ├── index.css                        # Prebuilt stylesheet for root GitHub Pages entry
+│   ├── index.js                         # Prebuilt React bundle for root GitHub Pages entry
 │   └── screenshots/                     # Real application UI screenshots (landing page first)
 │       ├── landing.png
 │       ├── dashboard.png
@@ -226,8 +229,10 @@ Task-Management/
 │   ├── package.json
 │   ├── tailwind.config.js
 │   └── vite.config.js
+├── favicon.svg                          # Root favicon for GitHub Pages branch hosting
 ├── firestore.rules                      # Strict Firestore security rules
 ├── FIREBASE_SETUP.md                    # Firebase Auth, Firestore & GitHub Pages guide
+├── index.html                           # Root GitHub Pages entry point loading ./assets/*
 ├── LICENSE                              # MIT License
 ├── TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md
 └── README.md
@@ -353,7 +358,7 @@ Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token o
 
 - **Secret Protection:** `.env`, `backend/data/`, `node_modules/`, and `frontend/dist/` are excluded via [`.gitignore`](./.gitignore); only placeholder `.env.example` templates are tracked.
 - **Deployment Status:**
-  - **Frontend:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) builds `frontend/dist` with repository secrets (`VITE_FIREBASE_*`) and deploys via GitHub Pages (configure **Settings → Pages → Source: GitHub Actions**).
+  - **Frontend:** Root [`index.html`](./index.html) + `./assets/*` allows direct **GitHub Pages -> Deploy from a branch (`main` / `(root)`)** hosting, while [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) also supports **GitHub Actions** deployment from `frontend/dist`.
   - **Backend:** Requires hosting `backend/` on a Node.js host (Render, Railway, Fly.io, or VPS) with `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY`, plus setting `VITE_API_URL` in frontend build secrets.
   - **Cloud Firestore:** [`firestore.rules`](./firestore.rules) enforces strict authentication/membership/role rules and must be published once Cloud Firestore API is enabled in Firebase Console (`task-management-8455c`).
 - **QA & Testing Summary ([`TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md`](./TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md)):**
