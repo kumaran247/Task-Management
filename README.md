@@ -25,10 +25,6 @@
     <a href="https://github.com/kumaran247/Task-Management/issues"><img src="https://img.shields.io/github/issues/kumaran247/Task-Management?style=for-the-badge&color=2563EB" alt="GitHub Issues" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge" alt="MIT License" /></a>
   </p>
-
-  <br />
-
-  <img src="./assets/screenshots/landing.png" width="95%" alt="TaskFlow AI Landing Page" />
 </div>
 
 ---
