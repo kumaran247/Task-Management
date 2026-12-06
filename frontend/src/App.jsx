@@ -1,6 +1,7 @@
 import { cloneElement } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { WorkspaceProvider } from './context/WorkspaceContext';
 import { getUserIdentityKey } from './utils/taskStorage';
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
@@ -54,8 +55,9 @@ const HomeRoute = () => {
 function App() {
   return (
     <AuthProvider>
-      <Router>
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+      <WorkspaceProvider>
+        <Router>
+          <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
             <Routes>
               {/* Landing page for guests */}
               <Route path="/" element={<HomeRoute />} />
@@ -109,7 +111,8 @@ function App() {
             </Routes>
           </div>
         </Router>
-      </AuthProvider>
+      </WorkspaceProvider>
+    </AuthProvider>
   );
 }
 

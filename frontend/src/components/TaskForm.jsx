@@ -1,21 +1,53 @@
 import { useState, useEffect } from 'react';
 
-const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate, defaultProject }) => {
+const TaskForm = ({
+  onSubmit,
+  initialData,
+  onCancel,
+  defaultStatus,
+  defaultDate,
+  defaultProject,
+  workspaceProjects = [],
+  hiddenProjectNames = [],
+  isSharedWorkspace = false,
+  workspaceMembers = [],
+}) => {
+  const quickTags = ['#frontend', '#backend', '#database', '#bug', '#urgent', '#documentation', '#ui', '#security'];
+  const baseProjectOptions = ['General', 'Website Redesign', 'Mobile App', 'API Platform', 'Marketing Q3'].filter(
+    (name) => !hiddenProjectNames.includes(name)
+  );
+  const projectOptions = Array.from(
+    new Set([
+      ...baseProjectOptions,
+      ...workspaceProjects.map((p) => p?.name).filter(Boolean),
+      ...(initialData?.project ? [initialData.project] : []),
+      ...(defaultProject && !hiddenProjectNames.includes(defaultProject) ? [defaultProject] : []),
+    ])
+  );
+
+  const assignableMembers = Array.isArray(workspaceMembers)
+    ? workspaceMembers.filter((m) => m && m.uid && m.status !== 'deactivated')
+    : [];
+
+  const resolvedDefaultProject =
+    (defaultProject && !hiddenProjectNames.includes(defaultProject) ? defaultProject : '') ||
+    (projectOptions.includes('General') ? 'General' : projectOptions[0] || '');
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    project: defaultProject || 'General',
+    project: resolvedDefaultProject,
     priority: 'Medium',
     status: defaultStatus || 'Pending',
     dueDate: defaultDate || '',
     estimatedTime: '',
+    assignedToUid: '',
+    assignedToName: '',
+    assignedToEmail: '',
     tags: [],
   });
 
   const [tagInput, setTagInput] = useState('');
-
-  const quickTags = ['#frontend', '#backend', '#database', '#bug', '#urgent', '#documentation', '#ui', '#security'];
-  const projectOptions = ['General', 'Website Redesign', 'Mobile App', 'API Platform', 'Marketing Q3'];
 
   useEffect(() => {
     if (initialData) {
@@ -27,6 +59,9 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
         status: initialData.status || defaultStatus || 'Pending',
         dueDate: initialData.dueDate ? initialData.dueDate.split('T')[0] : defaultDate || '',
         estimatedTime: initialData.estimatedTime || '',
+        assignedToUid: initialData.assignedToUid || '',
+        assignedToName: initialData.assignedToName || '',
+        assignedToEmail: initialData.assignedToEmail || '',
         tags: initialData.tags || [],
       });
     } else {
@@ -35,6 +70,26 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
       if (defaultProject) setFormData((prev) => ({ ...prev, project: defaultProject }));
     }
   }, [initialData, defaultStatus, defaultDate, defaultProject]);
+
+  const handleAssigneeChange = (e) => {
+    const selectedUid = e.target.value;
+    if (!selectedUid) {
+      setFormData((prev) => ({
+        ...prev,
+        assignedToUid: '',
+        assignedToName: '',
+        assignedToEmail: '',
+      }));
+      return;
+    }
+    const member = assignableMembers.find((m) => m.uid === selectedUid);
+    setFormData((prev) => ({
+      ...prev,
+      assignedToUid: selectedUid,
+      assignedToName: member?.displayName || member?.email || 'Member',
+      assignedToEmail: member?.email || '',
+    }));
+  };
 
   const handleChange = (e) => {
     setFormData({
@@ -193,6 +248,35 @@ const TaskForm = ({ onSubmit, initialData, onCancel, defaultStatus, defaultDate,
           />
         </div>
       </div>
+
+      {/* Assign To Member (Shared Workspaces - both Members and Admin) */}
+      {isSharedWorkspace && (
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+            Assign To Member
+          </label>
+          <select
+            aria-label="Assign To Member"
+            name="assignedToUid"
+            value={formData.assignedToUid}
+            onChange={handleAssigneeChange}
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E44332]/40 focus:border-[#E44332] transition"
+          >
+            <option value="">Unassigned</option>
+            {assignableMembers.map((m) => (
+              <option key={m.uid} value={m.uid}>
+                {m.displayName || m.email} ({m.role === 'owner' ? 'Admin' : 'Member'})
+              </option>
+            ))}
+            {formData.assignedToUid &&
+              !assignableMembers.some((m) => m.uid === formData.assignedToUid) && (
+                <option value={formData.assignedToUid}>
+                  {formData.assignedToName || formData.assignedToEmail || formData.assignedToUid}
+                </option>
+              )}
+          </select>
+        </div>
+      )}
 
       {/* Tags Section */}
       <div>

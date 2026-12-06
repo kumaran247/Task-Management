@@ -5,6 +5,7 @@ import {
   setPersistence,
   browserLocalPersistence,
 } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
@@ -41,6 +42,7 @@ export const isFirebaseConfigured = missingFirebaseConfigKeys.length === 0;
 
 let app = null;
 let auth = null;
+let db = null;
 let googleProvider = null;
 let firebaseInitError = null;
 
@@ -49,6 +51,7 @@ if (isFirebaseConfigured) {
     // Initialize Firebase only once across HMR / module reloads
     app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     auth = getAuth(app);
+    db = getFirestore(app);
 
     // Enable persistent authentication sessions across browser refreshes
     setPersistence(auth, browserLocalPersistence).catch((err) => {
@@ -70,6 +73,7 @@ if (isFirebaseConfigured) {
 export {
   app,
   auth,
+  db,
   googleProvider,
   firebaseInitError,
 };

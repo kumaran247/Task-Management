@@ -1,194 +1,120 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { taskAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { getUserIdentityKey, readUserTasks, writeUserTasks } from '../utils/taskStorage';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { subscribeToWorkspaceTask } from '../services/workspaceService';
 import TaskForm from '../components/TaskForm';
 
 const TaskDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const activeUserKey = getUserIdentityKey(user);
-  const activeUserKeyRef = useRef(activeUserKey);
-  activeUserKeyRef.current = activeUserKey;
+  const {
+    activeWorkspaceId,
+    activeWorkspace,
+    members,
+    tasks,
+    projects: workspaceProjects,
+    hiddenProjectNames = [],
+    tasksLoading,
+    isFirebaseSession,
+    canDeleteTasks,
+    updateTask,
+    addTaskComment,
+    deleteTask,
+  } = useWorkspace();
 
-  const [task, setTask] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [subscribedTask, setSubscribedTask] = useState(null);
+  const [subLoading, setSubLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [actionError, setActionError] = useState('');
 
-  const fetchTaskDetails = async (targetUser = user, targetKey = activeUserKey) => {
-    if (!targetKey) {
-      setTask(null);
-      setLoading(false);
+  useEffect(() => {
+    if (!isFirebaseSession || !activeWorkspaceId || activeWorkspace?.localOnly || activeWorkspace?.backendOnly) {
+      setSubscribedTask(null);
+      setSubLoading(false);
       return;
     }
 
-    try {
-      setTask(null);
-      setLoading(true);
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.getById(id);
-          if (activeUserKeyRef.current !== targetKey) return;
-          if (res?.data) {
-            setTask(res.data);
-            setLoading(false);
-            return;
-          }
-        } catch (e) {}
+    setSubscribedTask(null);
+    setSubLoading(true);
+    const unsub = subscribeToWorkspaceTask(
+      activeWorkspaceId,
+      id,
+      (docTask) => {
+        setSubscribedTask(docTask);
+        setSubLoading(false);
+      },
+      (err) => {
+        console.error('Task subscription error:', err);
+        setSubscribedTask(null);
+        setSubLoading(false);
       }
+    );
+    return () => unsub();
+  }, [id, activeWorkspaceId, isFirebaseSession, activeWorkspace?.localOnly, activeWorkspace?.backendOnly]);
 
-      if (activeUserKeyRef.current !== targetKey) return;
-
-      // Local storage fallback for the logged-in user
-      const list = readUserTasks(targetUser);
-      const found = list.find((t) => t._id === id || String(t._id) === String(id));
-      if (found) {
-        setTask(found);
-        setLoading(false);
-        return;
-      }
-
-      setTask(null);
-    } catch (err) {
-      console.error('Error fetching task details:', err);
-      setTask(null);
-    } finally {
-      if (activeUserKeyRef.current === targetKey) {
-        setLoading(false);
-      }
-    }
-  };
-
-  useEffect(() => {
-    fetchTaskDetails(user, activeUserKey);
-  }, [id, activeUserKey]);
+  const fallbackListTask = tasks.find((t) => t._id === id || String(t._id) === String(id)) || null;
+  const task =
+    isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly
+      ? subscribedTask
+      : fallbackListTask;
+  const loading =
+    isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly
+      ? subLoading
+      : tasksLoading;
+  const showComments = activeWorkspace?.type !== 'personal';
 
   const handleUpdate = async (formData) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    setActionError('');
     try {
-      let updatedTask = null;
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.update(id, formData);
-          if (res?.data) updatedTask = res.data;
-        } catch {}
-      }
-
-      if (activeUserKeyRef.current !== targetKey) return;
-      const updated = updatedTask || { ...task, ...formData, updatedAt: new Date().toISOString() };
-      setTask(updated);
-      const list = readUserTasks(targetUser);
-      if (list.length > 0) {
-        const nextList = list.map((t) => (t._id === id ? updated : t));
-        writeUserTasks(targetUser, nextList);
-      }
+      await updateTask(id, formData, task);
       setIsEditing(false);
     } catch (err) {
       console.error('Error updating task:', err);
+      setActionError(err?.message || 'Failed to update task.');
     }
   };
 
   const handleStatusChange = async (newStatus) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    setActionError('');
     try {
-      let updatedTask = null;
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.update(id, { status: newStatus });
-          if (res?.data) updatedTask = res.data;
-        } catch {}
-      }
-
-      if (activeUserKeyRef.current !== targetKey) return;
-      const updated = updatedTask || { ...task, status: newStatus, updatedAt: new Date().toISOString() };
-      setTask(updated);
-      const list = readUserTasks(targetUser);
-      if (list.length > 0) {
-        const nextList = list.map((t) => (t._id === id ? updated : t));
-        writeUserTasks(targetUser, nextList);
-      }
+      await updateTask(id, { status: newStatus }, task);
     } catch (err) {
       console.error('Error updating status:', err);
+      setActionError(err?.message || 'Failed to update status.');
     }
   };
 
   const handleDelete = async () => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    if (!canDeleteTasks) {
+      setActionError('Only workspace Owners and Admins can delete tasks in a shared workspace.');
+      return;
+    }
     if (!window.confirm('Are you sure you want to permanently delete this task?')) return;
+    setActionError('');
     try {
-      if (targetUser?.provider !== 'google') {
-        try {
-          await taskAPI.delete(id);
-        } catch (err) {
-          console.warn('API sync fallback:', err);
-        }
-      }
-      if (activeUserKeyRef.current !== targetKey) return;
-      const list = readUserTasks(targetUser);
-      if (list.length > 0) {
-        const nextList = list.filter((t) => t._id !== id);
-        writeUserTasks(targetUser, nextList);
-      }
+      await deleteTask(id);
       navigate('/dashboard');
     } catch (err) {
       console.error('Error deleting task:', err);
+      setActionError(err?.message || 'Failed to delete task.');
     }
   };
 
   const handleAddComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim()) return;
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    setActionError('');
     try {
       setSubmittingComment(true);
-      const author = targetUser?.displayName || targetUser?.name || (targetUser?.email ? targetUser.email.split('@')[0] : 'User');
-      let updatedTask = null;
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.addComment(id, { text: commentText.trim(), user: author });
-          if (res?.data) updatedTask = res.data;
-        } catch {}
-      }
-
-      if (activeUserKeyRef.current !== targetKey) return;
-      if (updatedTask) {
-        setTask(updatedTask);
-      } else {
-        const newComment = {
-          user: author,
-          text: commentText.trim(),
-          createdAt: new Date().toISOString()
-        };
-        const updated = {
-          ...task,
-          comments: [...(task?.comments || []), newComment],
-          activities: [
-            ...(task?.activities || []),
-            { text: `${author} commented: "${commentText.trim().substring(0, 30)}${commentText.trim().length > 30 ? '...' : ''}"`, createdAt: new Date().toISOString() }
-          ]
-        };
-        setTask(updated);
-        const list = readUserTasks(targetUser);
-        if (list.length > 0) {
-          const nextList = list.map((t) => (t._id === id ? updated : t));
-          writeUserTasks(targetUser, nextList);
-        }
-      }
+      await addTaskComment(id, task, commentText);
       setCommentText('');
     } catch (err) {
       console.error('Error posting comment:', err);
+      setActionError(err?.message || 'Failed to post comment.');
     } finally {
       setSubmittingComment(false);
     }
@@ -225,7 +151,7 @@ const TaskDetails = () => {
           <span className="text-3xl block">🔍</span>
           <h3 className="text-lg font-bold text-slate-800">Task Not Found</h3>
           <p className="text-xs text-slate-500">
-            This task may have been removed or deleted from the workspace.
+            This task may have been removed, deleted, or belongs to a different workspace.
           </p>
           <Link
             to="/dashboard"
@@ -248,7 +174,7 @@ const TaskDetails = () => {
             className="inline-flex items-center space-x-2 text-xs font-bold text-slate-600 hover:text-[#E44332] transition"
           >
             <span>←</span>
-            <span>Back to Workspace</span>
+            <span>Back to {activeWorkspace?.name || 'Workspace'}</span>
           </Link>
 
           <div className="flex items-center space-x-2">
@@ -258,14 +184,22 @@ const TaskDetails = () => {
             >
               {isEditing ? 'Cancel Edit' : '✏️ Edit Task'}
             </button>
-            <button
-              onClick={handleDelete}
-              className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition"
-            >
-              🗑️ Delete
-            </button>
+            {canDeleteTasks && (
+              <button
+                onClick={handleDelete}
+                className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition"
+              >
+                🗑️ Delete
+              </button>
+            )}
           </div>
         </div>
+
+        {actionError && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs font-semibold">
+            ⚠️ {actionError}
+          </div>
+        )}
 
         {/* Edit Modal or Details Content */}
         {isEditing ? (
@@ -277,6 +211,10 @@ const TaskDetails = () => {
               onSubmit={handleUpdate}
               initialData={task}
               onCancel={() => setIsEditing(false)}
+              workspaceProjects={workspaceProjects}
+              hiddenProjectNames={hiddenProjectNames}
+              isSharedWorkspace={activeWorkspace?.type === 'shared'}
+              workspaceMembers={members}
             />
           </div>
         ) : (
@@ -285,13 +223,18 @@ const TaskDetails = () => {
             <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 sm:p-8 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1 max-w-2xl">
-                  <div className="flex items-center space-x-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-slate-500 bg-stone-100 px-2.5 py-1 rounded-lg">
                       📁 {task.project || 'General'}
                     </span>
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${getPriorityStyle(task.priority)}`}>
                       {task.priority} Priority
                     </span>
+                    {activeWorkspace && (
+                      <span className="text-xs font-semibold text-slate-500 bg-stone-50 border border-stone-200 px-2.5 py-1 rounded-lg">
+                        {activeWorkspace.type === 'personal' ? '🔒 Personal' : `👥 ${activeWorkspace.name}`}
+                      </span>
+                    )}
                   </div>
 
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight pt-2">
@@ -336,7 +279,7 @@ const TaskDetails = () => {
                 </div>
               )}
 
-              {/* Metadata Grid (Due Date, Estimated Time, Tags, Timestamps) */}
+              {/* Metadata Grid (Due Date, Estimated Time, Created At, Timestamps) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-stone-100">
                 <div>
                   <span className="text-[11px] font-bold text-slate-400 block uppercase">Due Date</span>
@@ -355,16 +298,25 @@ const TaskDetails = () => {
                 <div>
                   <span className="text-[11px] font-bold text-slate-400 block uppercase">Created At</span>
                   <span className="text-xs font-semibold text-slate-800 mt-0.5 block">
-                    {new Date(task.createdAt).toLocaleDateString()}
+                    {task.createdAt ? new Date(task.createdAt).toLocaleDateString() : '—'}
                   </span>
                 </div>
 
                 <div>
                   <span className="text-[11px] font-bold text-slate-400 block uppercase">Last Updated</span>
                   <span className="text-xs font-semibold text-slate-800 mt-0.5 block">
-                    {new Date(task.updatedAt).toLocaleDateString()}
+                    {task.updatedAt ? new Date(task.updatedAt).toLocaleDateString() : '—'}
                   </span>
                 </div>
+
+                {activeWorkspace?.type === 'shared' && (
+                  <div>
+                    <span className="text-[11px] font-bold text-slate-400 block uppercase">Assigned To</span>
+                    <span className="text-xs font-semibold text-slate-800 mt-0.5 block">
+                      {task.assignedToName || task.assignedToEmail || 'Unassigned'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Tags */}
@@ -382,7 +334,8 @@ const TaskDetails = () => {
               )}
             </div>
 
-            {/* Comments & Activity Grid */}
+            {/* Comments & Activity Grid (Shared Workspaces only) */}
+            {showComments && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* 1. Comments Section */}
               <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 space-y-4">
@@ -427,7 +380,7 @@ const TaskDetails = () => {
                       <div key={idx} className="pt-3 first:pt-0 space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-slate-800">
-                            {c.user || (user?.name || 'User')}
+                            {c.user || (user?.displayName || user?.name || 'User')}
                           </span>
                           <span className="text-[10px] text-slate-400">
                             {new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -473,6 +426,7 @@ const TaskDetails = () => {
                 </div>
               </div>
             </div>
+            )}
           </div>
         )}
       </div>

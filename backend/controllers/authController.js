@@ -1,10 +1,60 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const fs = require('fs');
+const path = require('path');
+
+const DATA_DIR = path.join(__dirname, '..', 'data');
+const PROFILE_STORE_PATH = path.join(DATA_DIR, 'userProfilesStore.json');
+
+const DEFAULT_PREFERENCES = {
+  defaultWorkspaceId: '',
+  dueAlertsEnabled: true,
+  commentAlertsEnabled: true,
+};
+
+const readProfileStore = () => {
+  try {
+    if (!fs.existsSync(PROFILE_STORE_PATH)) return {};
+    const parsed = JSON.parse(fs.readFileSync(PROFILE_STORE_PATH, 'utf8') || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeProfileStore = (store) => {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(PROFILE_STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Failed to persist profile store:', err?.message || err);
+  }
+};
+
+const sanitizePreferences = (raw = {}) => ({
+  defaultWorkspaceId:
+    typeof raw.defaultWorkspaceId === 'string' ? raw.defaultWorkspaceId.trim().slice(0, 128) : '',
+  dueAlertsEnabled: raw.dueAlertsEnabled !== false,
+  commentAlertsEnabled: raw.commentAlertsEnabled !== false,
+});
+
+const isValidPhotoInput = (url) => {
+  if (!url) return true;
+  if (typeof url !== 'string' || url.length > 1000) return false;
+  return /^https?:\/\/.+/i.test(url.trim());
+};
 
 // Register User
 const register = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Authentication database is currently unavailable.',
+      });
+    }
     const { name, email, password } = req.body;
 
     if (!email || !password) {
@@ -45,17 +95,25 @@ const register = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        photoURL: user.photoURL || '',
+        createdAt: user.createdAt,
         role: user.role
       }
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Server error' });
   }
 };
 
 // Login User
 const login = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Authentication database is currently unavailable.',
+      });
+    }
     const { email, password } = req.body;
 
     if (!email || !password) {
@@ -90,18 +148,26 @@ const login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        photoURL: user.photoURL || '',
+        createdAt: user.createdAt,
         role: user.role
       }
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Server error' });
   }
 };
 
 // Google OAuth / Social Login
 const googleAuth = async (req, res) => {
   try {
-    const { name, email, googleId, picture } = req.body;
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Authentication database is currently unavailable.',
+      });
+    }
+    const { name, email } = req.body;
 
     if (!email) {
       return res.status(400).json({ message: 'Email is required for Google login' });
@@ -135,12 +201,193 @@ const googleAuth = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        photoURL: user.photoURL || '',
+        createdAt: user.createdAt,
         role: user.role
       }
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Server error' });
   }
 };
 
-module.exports = { register, login, googleAuth };
+// GET /api/auth/profile - Authenticated user profile & preferences
+const getProfile = async (req, res) => {
+  try {
+    const actorUid = String(req.user?.uid || req.user?.userId || '').trim();
+    const actorEmail = String(req.user?.email || '').trim().toLowerCase();
+    if (!actorUid) {
+      return res.status(401).json({ message: 'Authentication required.' });
+    }
+
+    const store = readProfileStore();
+    const storedEntry = store[actorUid] || {};
+
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(actorUid)) {
+      const dbUser = await User.findById(actorUid).select('name email photoURL role preferences createdAt');
+      if (dbUser) {
+        return res.json({
+          profile: {
+            name: dbUser.name,
+            displayName: dbUser.name,
+            email: dbUser.email,
+            photoURL: dbUser.photoURL || '',
+            role: dbUser.role,
+            createdAt: dbUser.createdAt,
+          },
+          preferences: sanitizePreferences({
+            ...DEFAULT_PREFERENCES,
+            ...(dbUser.preferences || {}),
+          }),
+        });
+      }
+    }
+
+    return res.json({
+      profile: {
+        name: storedEntry.name || req.user?.name || (actorEmail ? actorEmail.split('@')[0] : 'User'),
+        displayName:
+          storedEntry.name || req.user?.name || (actorEmail ? actorEmail.split('@')[0] : 'User'),
+        email: actorEmail,
+        photoURL: typeof storedEntry.photoURL === 'string' ? storedEntry.photoURL : '',
+        createdAt: storedEntry.createdAt || null,
+      },
+      preferences: sanitizePreferences({
+        ...DEFAULT_PREFERENCES,
+        ...(storedEntry.preferences || {}),
+      }),
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to load profile.' });
+  }
+};
+
+// PUT /api/auth/profile - Update authenticated user's supported profile fields (name, photoURL)
+const updateProfileDetails = async (req, res) => {
+  try {
+    const actorUid = String(req.user?.uid || req.user?.userId || '').trim();
+    const actorEmail = String(req.user?.email || '').trim().toLowerCase();
+    if (!actorUid) {
+      return res.status(401).json({ message: 'Authentication required.' });
+    }
+
+    if (req.body?.email && String(req.body.email).trim().toLowerCase() !== actorEmail) {
+      return res.status(400).json({
+        message: 'Email changes cannot be applied here and require identity verification.',
+      });
+    }
+
+    const cleanName = String(req.body?.name || req.body?.displayName || '').trim();
+    if (!cleanName || cleanName.length < 2 || cleanName.length > 80) {
+      return res.status(400).json({
+        message: 'Display name must be between 2 and 80 characters.',
+      });
+    }
+
+    const cleanPhotoURL = typeof req.body?.photoURL === 'string' ? req.body.photoURL.trim() : '';
+    if (!isValidPhotoInput(cleanPhotoURL)) {
+      return res.status(400).json({
+        message: 'Profile photo URL must start with http:// or https://.',
+      });
+    }
+
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(actorUid)) {
+      const updated = await User.findByIdAndUpdate(
+        actorUid,
+        { $set: { name: cleanName, photoURL: cleanPhotoURL } },
+        { new: true }
+      ).select('name email photoURL role preferences createdAt');
+      if (updated) {
+        return res.json({
+          profile: {
+            name: updated.name,
+            displayName: updated.name,
+            email: updated.email,
+            photoURL: updated.photoURL || '',
+            role: updated.role,
+            createdAt: updated.createdAt,
+          },
+          preferences: sanitizePreferences({
+            ...DEFAULT_PREFERENCES,
+            ...(updated.preferences || {}),
+          }),
+        });
+      }
+    }
+
+    const store = readProfileStore();
+    const existing = store[actorUid] || {};
+    const nowIso = new Date().toISOString();
+    store[actorUid] = {
+      ...existing,
+      email: actorEmail,
+      name: cleanName,
+      photoURL: cleanPhotoURL,
+      createdAt: existing.createdAt || nowIso,
+      updatedAt: nowIso,
+      preferences: sanitizePreferences({
+        ...DEFAULT_PREFERENCES,
+        ...(existing.preferences || {}),
+      }),
+    };
+    writeProfileStore(store);
+
+    return res.json({
+      profile: {
+        name: store[actorUid].name,
+        displayName: store[actorUid].name,
+        email: actorEmail,
+        photoURL: store[actorUid].photoURL,
+        createdAt: store[actorUid].createdAt,
+      },
+      preferences: store[actorUid].preferences,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to update profile.' });
+  }
+};
+
+// PUT /api/auth/preferences - Update user preferences for authenticated account
+const updatePreferences = async (req, res) => {
+  try {
+    const actorUid = String(req.user?.uid || req.user?.userId || '').trim();
+    if (!actorUid) {
+      return res.status(401).json({ message: 'Authentication required.' });
+    }
+
+    const nextPrefs = sanitizePreferences(req.body || {});
+
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(actorUid)) {
+      const updated = await User.findByIdAndUpdate(
+        actorUid,
+        { $set: { preferences: nextPrefs } },
+        { new: true }
+      ).select('preferences');
+      if (updated) {
+        return res.json({ preferences: sanitizePreferences(updated.preferences || nextPrefs) });
+      }
+    }
+
+    const store = readProfileStore();
+    const existing = store[actorUid] || {};
+    store[actorUid] = {
+      ...existing,
+      preferences: nextPrefs,
+      updatedAt: new Date().toISOString(),
+    };
+    writeProfileStore(store);
+
+    return res.json({ preferences: nextPrefs });
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to save preferences.' });
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  googleAuth,
+  getProfile,
+  updateProfileDetails,
+  updatePreferences,
+};

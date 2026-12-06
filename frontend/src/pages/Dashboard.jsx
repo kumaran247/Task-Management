@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { taskAPI } from '../services/api';
-import { getUserIdentityKey, readUserTasks, writeUserTasks } from '../utils/taskStorage';
+import { useWorkspace } from '../context/WorkspaceContext';
 import Sidebar from '../components/Sidebar';
 import TopNavbar from '../components/TopNavbar';
 import TaskCard from '../components/TaskCard';
@@ -13,11 +12,12 @@ import AnalyticsView from '../components/AnalyticsView';
 import AIAssistant from '../components/AIAssistant';
 import ProjectsView from '../components/ProjectsView';
 import PieChart from '../components/PieChart';
+import WorkspaceManager from '../components/WorkspaceManager';
+import ProfileSettingsView from '../components/profile/ProfileSettingsView';
 
 const Dashboard = () => {
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState('dashboard');
+  const [openCreateWorkspace, setOpenCreateWorkspace] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Filters & Search
@@ -34,215 +34,117 @@ const Dashboard = () => {
   const [formDefaultDate, setFormDefaultDate] = useState('');
   const [formDefaultProject, setFormDefaultProject] = useState('General');
 
-  const [avatarError, setAvatarError] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [commentTaskId, setCommentTaskId] = useState(null);
+  const [commentText, setCommentText] = useState('');
+  const [submittingComment, setSubmittingComment] = useState(false);
 
   const { user, isAuthenticated, logout } = useAuth();
+  const {
+    activeWorkspaceId,
+    activeWorkspace,
+    activeRole,
+    members = [],
+    isActiveWorkspaceDeactivated,
+    setWorkspaceActivation,
+    tasks,
+    projects: workspaceProjects,
+    hiddenProjectNames = [],
+    workspacesLoading,
+    tasksLoading,
+    workspaceError,
+    clearWorkspaceError,
+    canDeleteTasks,
+    canManageProjects,
+    createTask,
+    addMultipleTasks,
+    updateTask,
+    addTaskComment,
+    deleteTask,
+    createProject,
+    deleteProject,
+  } = useWorkspace();
+
   const navigate = useNavigate();
-  const activeUserKey = getUserIdentityKey(user);
-  const activeUserKeyRef = useRef(activeUserKey);
-  activeUserKeyRef.current = activeUserKey;
 
   useEffect(() => {
-    if (!isAuthenticated || !activeUserKey) {
-      setTasks([]);
-      setLoading(false);
+    if (!isAuthenticated) {
       navigate('/login', { replace: true });
-      return;
     }
+  }, [isAuthenticated, navigate]);
 
-    // Reset transient UI state immediately when active account changes
-    setTasks([]);
-    setLoading(true);
-    setAvatarError(false);
+  // Reset filters and open modals whenever active workspace changes so no data mixes
+  useEffect(() => {
+    setSearchTerm('');
+    setStatusFilter('All');
+    setPriorityFilter('All');
+    setSelectedProject('All');
+    setSelectedTag('All');
     setEditingTask(null);
     setShowForm(false);
-    fetchTasks(user, activeUserKey);
-  }, [isAuthenticated, activeUserKey, navigate]);
-
-  const fetchTasks = async (targetUser = user, targetKey = activeUserKey) => {
-    if (!targetKey) {
-      setTasks([]);
-      setLoading(false);
-      return;
-    }
-
-    // Firebase Google sessions store tasks strictly per Firebase UID (not Express JWT backend)
-    if (targetUser?.provider === 'google') {
-      const local = readUserTasks(targetUser);
-      if (activeUserKeyRef.current !== targetKey) return;
-      setTasks(local);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await taskAPI.getAll();
-      if (activeUserKeyRef.current !== targetKey) return;
-      if (response?.data && Array.isArray(response.data)) {
-        setTasks(response.data);
-        writeUserTasks(targetUser, response.data);
-      } else {
-        setTasks(readUserTasks(targetUser));
-      }
-      setLoading(false);
-    } catch (error) {
-      if (activeUserKeyRef.current !== targetKey) return;
-      console.warn('Backend API offline, utilizing persistent local storage:', error);
-      setTasks(readUserTasks(targetUser));
-      setLoading(false);
-    }
-  };
+    setCommentTaskId(null);
+    setCommentText('');
+    setActionError('');
+  }, [activeWorkspaceId]);
 
   const handleCreateTask = async (taskData) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    setActionError('');
     try {
-      let createdTask = null;
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.create(taskData);
-          if (res?.data) {
-            createdTask = res.data;
-          }
-        } catch (err) {
-          console.warn('API sync fallback:', err);
-        }
-      }
-      if (activeUserKeyRef.current !== targetKey) return;
-      const newTask = createdTask || {
-        _id: 'task-' + Date.now(),
-        ...taskData,
-        createdAt: new Date().toISOString(),
-      };
-      setTasks((prev) => {
-        const updated = [newTask, ...prev.filter((t) => t._id !== newTask._id)];
-        writeUserTasks(targetUser, updated);
-        return updated;
-      });
+      await createTask(taskData);
       setShowForm(false);
     } catch (error) {
       console.error('Error creating task:', error);
+      setActionError(error?.message || 'Failed to create task.');
     }
   };
 
   const handleUpdateTask = async (taskData) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    const targetTaskId = editingTask?._id;
-    if (!targetKey || !targetTaskId) return;
+    if (!editingTask?._id) return;
+    setActionError('');
     try {
-      let updatedTask = null;
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.update(targetTaskId, taskData);
-          if (res?.data) {
-            updatedTask = res.data;
-          }
-        } catch (err) {
-          console.warn('API sync fallback:', err);
-        }
-      }
-      if (activeUserKeyRef.current !== targetKey) return;
-      setTasks((prev) => {
-        const updated = prev.map((t) =>
-          t._id === targetTaskId ? (updatedTask || { ...t, ...taskData }) : t
-        );
-        writeUserTasks(targetUser, updated);
-        return updated;
-      });
+      await updateTask(editingTask._id, taskData, editingTask);
       setEditingTask(null);
       setShowForm(false);
     } catch (error) {
       console.error('Error updating task:', error);
+      setActionError(error?.message || 'Failed to update task.');
     }
   };
 
   const handleStatusChange = async (taskId, newStatus) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    setActionError('');
+    const prevTask = tasks.find((t) => t._id === taskId) || null;
     try {
-      let updatedTask = null;
-      if (targetUser?.provider !== 'google') {
-        try {
-          const res = await taskAPI.update(taskId, { status: newStatus });
-          if (res?.data) {
-            updatedTask = res.data;
-          }
-        } catch (err) {
-          console.warn('API sync fallback:', err);
-        }
-      }
-      if (activeUserKeyRef.current !== targetKey) return;
-      setTasks((prev) => {
-        const updated = prev.map((t) =>
-          t._id === taskId ? (updatedTask || { ...t, status: newStatus }) : t
-        );
-        writeUserTasks(targetUser, updated);
-        return updated;
-      });
+      await updateTask(taskId, { status: newStatus }, prevTask);
     } catch (error) {
       console.error('Error updating status:', error);
+      setActionError(error?.message || 'Failed to update task status.');
     }
   };
 
   const handleDeleteTask = async (taskId) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    if (!canDeleteTasks) {
+      setActionError('Only workspace Owners and Admins can delete tasks in a shared workspace.');
+      return;
+    }
     if (window.confirm('Are you sure you want to delete this task?')) {
+      setActionError('');
       try {
-        if (targetUser?.provider !== 'google') {
-          try {
-            await taskAPI.delete(taskId);
-          } catch (err) {
-            console.warn('API sync fallback:', err);
-          }
-        }
-        if (activeUserKeyRef.current !== targetKey) return;
-        setTasks((prev) => {
-          const updated = prev.filter((t) => t._id !== taskId);
-          writeUserTasks(targetUser, updated);
-          return updated;
-        });
+        await deleteTask(taskId);
       } catch (error) {
         console.error('Error deleting task:', error);
+        setActionError(error?.message || 'Failed to delete task (check your permissions).');
       }
     }
   };
 
   const handleAddMultipleTasks = async (tasksArray) => {
-    const targetUser = user;
-    const targetKey = activeUserKey;
-    if (!targetKey) return;
+    setActionError('');
     try {
-      const addedTasks = [];
-      for (let i = 0; i < tasksArray.length; i++) {
-        const t = tasksArray[i];
-        let syncedTask = null;
-        if (targetUser?.provider !== 'google') {
-          try {
-            const res = await taskAPI.create(t);
-            if (res?.data) {
-              syncedTask = res.data;
-            }
-          } catch {}
-        }
-        addedTasks.push(syncedTask || {
-          _id: 'task-ai-' + Date.now() + '-' + i,
-          ...t,
-          createdAt: new Date().toISOString(),
-        });
-      }
-      if (activeUserKeyRef.current !== targetKey) return;
-      setTasks((prev) => {
-        const updated = [...addedTasks, ...prev];
-        writeUserTasks(targetUser, updated);
-        return updated;
-      });
+      await addMultipleTasks(tasksArray);
     } catch (error) {
       console.error('Error importing tasks:', error);
+      setActionError(error?.message || 'Failed to import AI tasks.');
     }
   };
 
@@ -262,6 +164,10 @@ const Dashboard = () => {
   };
 
   const openNewTaskModal = (status = 'Pending', date = '', project = 'General') => {
+    if (isActiveWorkspaceDeactivated || !activeWorkspace) {
+      setCurrentTab('workspaces');
+      return;
+    }
     setEditingTask(null);
     setFormDefaultStatus(status);
     setFormDefaultDate(date);
@@ -273,7 +179,7 @@ const Dashboard = () => {
   const filteredTasks = tasks.filter((task) => {
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
-      const matchTitle = task.title.toLowerCase().includes(q);
+      const matchTitle = (task.title || '').toLowerCase().includes(q);
       const matchDesc = task.description && task.description.toLowerCase().includes(q);
       const matchProject = task.project && task.project.toLowerCase().includes(q);
       const matchTags = task.tags && task.tags.some((tag) => tag.toLowerCase().includes(q));
@@ -301,12 +207,24 @@ const Dashboard = () => {
     completed: tasks.filter((t) => t.status === 'Completed').length,
   };
 
-  // Extract all unique tags
+  // Extract all unique tags & project names for current workspace
   const allTags = Array.from(
     new Set(tasks.flatMap((t) => t.tags || []).filter(Boolean))
   );
 
-  if (loading) {
+  const filterProjectOptions = Array.from(
+    new Set([
+      ...['General', 'Website Redesign', 'Mobile App', 'API Platform', 'Marketing Q3'].filter(
+        (name) => !hiddenProjectNames.includes(name)
+      ),
+      ...workspaceProjects.map((p) => p?.name).filter(Boolean),
+      ...tasks.map((t) => t.project).filter(Boolean),
+    ])
+  );
+
+  const loading = workspacesLoading || tasksLoading;
+
+  if (loading && !activeWorkspace) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="flex items-center space-x-3 text-slate-600">
@@ -327,6 +245,11 @@ const Dashboard = () => {
         setSelectedProject={setSelectedProject}
         isOpen={sidebarOpen}
         setIsOpen={setSidebarOpen}
+        onOpenCreateWorkspace={() => {
+          setOpenCreateWorkspace(true);
+          setCurrentTab('workspaces');
+          if (window.innerWidth < 1024) setSidebarOpen(false);
+        }}
       />
 
       {/* 2. Main Content Area */}
@@ -338,18 +261,88 @@ const Dashboard = () => {
           setSearchTerm={setSearchTerm}
           onNewTask={() => openNewTaskModal()}
           tasks={tasks}
-          onNotificationClick={(t) => handleEditTask(t)}
+          onNotificationClick={(t, notif) => {
+            if (notif?.isComment && activeWorkspace?.type !== 'personal') {
+              setCommentText('');
+              setCommentTaskId(t._id);
+            } else {
+              handleEditTask(t);
+            }
+          }}
           setCurrentTab={setCurrentTab}
         />
 
         {/* Workspace Body */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {/* Workspace / Action Error Alert */}
+          {(actionError || workspaceError) && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs font-semibold flex items-center justify-between">
+              <span>⚠️ {actionError || workspaceError}</span>
+              <button
+                onClick={() => {
+                  setActionError('');
+                  clearWorkspaceError();
+                }}
+                className="ml-4 font-bold opacity-70 hover:opacity-100"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Workspace Deactivated / Unavailable Lock Screen */}
+          {(isActiveWorkspaceDeactivated || !activeWorkspace) &&
+            currentTab !== 'workspaces' &&
+            currentTab !== 'profile' && (
+              <div className="bg-white rounded-2xl p-10 border border-amber-200 shadow-sm text-center max-w-xl mx-auto space-y-4">
+                <span className="text-3xl block">⏸️</span>
+                <h2 className="text-xl font-extrabold text-slate-900">
+                  {isActiveWorkspaceDeactivated && activeWorkspace
+                    ? `"${activeWorkspace.name}" is Deactivated`
+                    : 'No Active Workspace'}
+                </h2>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  {isActiveWorkspaceDeactivated && activeWorkspace
+                    ? 'This workspace is saved in your list, but cannot be used until you set it back to Active.'
+                    : 'Create a shared workspace or restore your Personal Workspace to manage tasks and projects.'}
+                </p>
+                <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                  {isActiveWorkspaceDeactivated && activeWorkspace && (
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceActivation(activeWorkspace.id, true)}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition"
+                    >
+                      Set Workspace to Active
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCurrentTab('workspaces')}
+                    className="px-4 py-2 bg-[#E44332] hover:bg-[#D33E31] text-white text-xs font-bold rounded-xl transition"
+                  >
+                    Open Workspaces
+                  </button>
+                </div>
+              </div>
+            )}
+
           {/* TAB 1: DASHBOARD OVERVIEW */}
-          {currentTab === 'dashboard' && (
+          {currentTab === 'dashboard' && !isActiveWorkspaceDeactivated && activeWorkspace && (
             <div className="space-y-6">
               {/* Greeting & Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-slate-700">
+                      {activeWorkspace?.type === 'personal' ? '🔒 Personal Workspace' : `👥 ${activeWorkspace?.name || 'Shared Workspace'}`}
+                    </span>
+                    {activeWorkspace?.type === 'shared' && (
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#FFF0ED] text-[#E44332]">
+                        {activeRole}
+                      </span>
+                    )}
+                  </div>
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                     Good day, {user?.displayName || user?.name || 'User'} 👋
                   </h1>
@@ -358,6 +351,12 @@ const Dashboard = () => {
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentTab('workspaces')}
+                    className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-100 transition"
+                  >
+                    👥 Manage Workspaces
+                  </button>
                   <button
                     onClick={() => setCurrentTab('kanban')}
                     className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-100 transition"
@@ -490,10 +489,14 @@ const Dashboard = () => {
                   </button>
                 </div>
 
-                {tasks.length === 0 ? (
+                {tasksLoading ? (
+                  <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 text-xs font-semibold">
+                    Syncing workspace tasks...
+                  </div>
+                ) : tasks.length === 0 ? (
                   <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
                     <span className="text-3xl block">🚀</span>
-                    <h4 className="text-base font-bold text-slate-800">No tasks in your workspace yet</h4>
+                    <h4 className="text-base font-bold text-slate-800">No tasks in this workspace yet</h4>
                     <p className="text-xs text-slate-400 max-w-sm mx-auto">
                       Create your first task or use the TaskFlow AI Assistant to automatically break down a project goal.
                     </p>
@@ -520,7 +523,13 @@ const Dashboard = () => {
                         task={task}
                         onEdit={handleEditTask}
                         onDelete={handleDeleteTask}
+                        onComment={(t) => {
+                          setCommentText('');
+                          setCommentTaskId(t._id);
+                        }}
                         onStatusChange={handleStatusChange}
+                        canDelete={canDeleteTasks}
+                        showComments={activeWorkspace?.type !== 'personal'}
                       />
                     ))}
                   </div>
@@ -530,15 +539,15 @@ const Dashboard = () => {
           )}
 
           {/* TAB 2: MY TASKS */}
-          {currentTab === 'tasks' && (
+          {currentTab === 'tasks' && !isActiveWorkspaceDeactivated && activeWorkspace && (
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-extrabold text-slate-900">
-                    My Tasks
+                    {activeWorkspace?.type === 'shared' ? `${activeWorkspace.name} Tasks` : 'My Tasks'}
                   </h1>
                   <p className="text-xs text-slate-400">
-                    Filter, search, and manage all assigned tasks across projects.
+                    Filter, search, and manage all tasks inside this workspace.
                   </p>
                 </div>
 
@@ -589,11 +598,9 @@ const Dashboard = () => {
                       className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
                     >
                       <option value="All">All Projects</option>
-                      <option value="General">General</option>
-                      <option value="Website Redesign">Website Redesign</option>
-                      <option value="Mobile App">Mobile App</option>
-                      <option value="API Platform">API Platform</option>
-                      <option value="Marketing Q3">Marketing Q3</option>
+                      {filterProjectOptions.map((projName) => (
+                        <option key={projName} value={projName}>{projName}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -647,7 +654,13 @@ const Dashboard = () => {
                       task={task}
                       onEdit={handleEditTask}
                       onDelete={handleDeleteTask}
+                      onComment={(t) => {
+                        setCommentText('');
+                        setCommentTaskId(t._id);
+                      }}
                       onStatusChange={handleStatusChange}
+                      canDelete={canDeleteTasks}
+                      showComments={activeWorkspace?.type !== 'personal'}
                     />
                   ))}
                 </div>
@@ -656,9 +669,25 @@ const Dashboard = () => {
           )}
 
           {/* TAB 3: PROJECTS */}
-          {currentTab === 'projects' && (
+          {currentTab === 'projects' && !isActiveWorkspaceDeactivated && activeWorkspace && (
             <ProjectsView
               tasks={tasks}
+              workspaceProjects={workspaceProjects}
+              hiddenProjectNames={hiddenProjectNames}
+              onCreateProject={createProject}
+              onDeleteProject={async (proj) => {
+                setActionError('');
+                try {
+                  await deleteProject(proj.name, proj.id);
+                  if (selectedProject === proj.name) {
+                    setSelectedProject('All');
+                  }
+                } catch (err) {
+                  console.error('Error deleting project:', err);
+                  setActionError(err?.message || 'Failed to delete project.');
+                }
+              }}
+              canManageProjects={canManageProjects}
               onSelectProject={(proj) => {
                 setSelectedProject(proj);
                 setCurrentTab('tasks');
@@ -668,7 +697,7 @@ const Dashboard = () => {
           )}
 
           {/* TAB 4: KANBAN BOARD */}
-          {currentTab === 'kanban' && (
+          {currentTab === 'kanban' && !isActiveWorkspaceDeactivated && activeWorkspace && (
             <div className="space-y-4">
               <div>
                 <h1 className="text-2xl font-extrabold text-slate-900">
@@ -686,12 +715,14 @@ const Dashboard = () => {
                 onStatusChange={handleStatusChange}
                 onNewTaskWithStatus={(status) => openNewTaskModal(status)}
                 onViewDetails={(id) => navigate(`/tasks/${id}`)}
+                canDelete={canDeleteTasks}
+                showComments={activeWorkspace?.type !== 'personal'}
               />
             </div>
           )}
 
           {/* TAB 5: CALENDAR */}
-          {currentTab === 'calendar' && (
+          {currentTab === 'calendar' && !isActiveWorkspaceDeactivated && activeWorkspace && (
             <div className="space-y-4">
               <div>
                 <h1 className="text-2xl font-extrabold text-slate-900">
@@ -712,111 +743,42 @@ const Dashboard = () => {
           )}
 
           {/* TAB 6: ANALYTICS */}
-          {currentTab === 'analytics' && (
-            <div className="space-y-4">
-              <div>
-                <h1 className="text-2xl font-extrabold text-slate-900">
-                  Productivity Analytics
-                </h1>
-                <p className="text-xs text-slate-400">
-                  Comprehensive velocity statistics, completion ratios, and workload distributions.
-                </p>
-              </div>
-
-              <AnalyticsView tasks={tasks} />
-            </div>
+          {currentTab === 'analytics' && !isActiveWorkspaceDeactivated && activeWorkspace && (
+            <AnalyticsView
+              tasks={tasks}
+              onFilterTasks={({ status, priority, project }) => {
+                setStatusFilter(status || 'All');
+                setPriorityFilter(priority || 'All');
+                setSelectedProject(project || 'All');
+                setSelectedTag('All');
+                setCurrentTab('tasks');
+              }}
+              onNewTask={() => openNewTaskModal()}
+            />
           )}
 
           {/* TAB 7: AI ASSISTANT */}
-          {currentTab === 'ai' && (
+          {currentTab === 'ai' && !isActiveWorkspaceDeactivated && activeWorkspace && (
             <AIAssistant
               onAddMultipleTasks={handleAddMultipleTasks}
               onAddTask={handleCreateTask}
             />
           )}
 
-          {/* TAB 8: PROFILE / SETTINGS */}
+          {/* TAB 8: WORKSPACE MANAGEMENT */}
+          {currentTab === 'workspaces' && (
+            <WorkspaceManager
+              openCreateInitially={openCreateWorkspace}
+              onResetOpenCreate={() => setOpenCreateWorkspace(false)}
+            />
+          )}
+
+          {/* TAB 9: PROFILE / SETTINGS */}
           {currentTab === 'profile' && (
-            <div className="max-w-2xl mx-auto space-y-6">
-              <div>
-                <h1 className="text-2xl font-extrabold text-slate-900">
-                  User Profile & Workspace Settings
-                </h1>
-                <p className="text-xs text-slate-400">
-                  Manage your personal account settings and workspace preferences.
-                </p>
-              </div>
-
-              <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
-                <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#E44332] via-[#DC2626] to-amber-500 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg overflow-hidden shrink-0">
-                    {(user?.photoURL || user?.avatar) && !avatarError ? (
-                      <img
-                        src={user?.photoURL || user?.avatar}
-                        alt={user?.displayName || user?.name || 'User'}
-                        referrerPolicy="no-referrer"
-                        onError={() => setAvatarError(true)}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      (user?.displayName || user?.name || 'U').charAt(0).toUpperCase()
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900">
-                      {user?.displayName || user?.name || 'User'}
-                    </h3>
-                    <p className="text-xs text-slate-400">{user?.email || ''}</p>
-                    <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <span className="inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-100 text-[#E44332]">
-                        Productivity Score: 88%
-                      </span>
-                      {user?.provider === 'google' && (
-                        <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Google Account
-                        </span>
-                      )}
-                    </div>
-                    {user?.uid && (
-                      <p className="text-[11px] text-slate-400 mt-1 font-mono">
-                        UID: {user.uid}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100 text-center">
-                  <div className="p-3 bg-slate-50 rounded-xl">
-                    <span className="text-xs text-slate-400">Tasks Completed</span>
-                    <div className="text-xl font-bold text-slate-800 mt-1">{stats.completed}</div>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl">
-                    <span className="text-xs text-slate-400">Active Tasks</span>
-                    <div className="text-xl font-bold text-[#E44332] mt-1">{stats.inProgress + stats.pending}</div>
-                  </div>
-                  <div className="p-3 bg-slate-50 rounded-xl">
-                    <span className="text-xs text-slate-400">Projects</span>
-                    <div className="text-xl font-bold text-amber-600 mt-1">4</div>
-                  </div>
-                </div>
-
-
-                <div className="space-y-3 pt-4 border-t border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-sm font-bold text-rose-600 block">Sign Out</span>
-                      <span className="text-xs text-slate-400">Log out of your current session on this device</span>
-                    </div>
-                    <button
-                      onClick={logout}
-                      className="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition"
-                    >
-                      Logout
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <ProfileSettingsView
+              projectCount={filterProjectOptions.length}
+              onNavigateTab={setCurrentTab}
+            />
           )}
         </main>
       </div>
@@ -850,10 +812,136 @@ const Dashboard = () => {
               defaultStatus={formDefaultStatus}
               defaultDate={formDefaultDate}
               defaultProject={formDefaultProject}
+              workspaceProjects={workspaceProjects}
+              hiddenProjectNames={hiddenProjectNames}
+              isSharedWorkspace={activeWorkspace?.type === 'shared'}
+              workspaceMembers={members}
             />
           </div>
         </div>
       )}
+
+      {/* Task Comment & Team Communication Modal */}
+      {(() => {
+        const activeCommentTask = commentTaskId
+          ? tasks.find((t) => t._id === commentTaskId) || null
+          : null;
+        if (!activeCommentTask) return null;
+
+        const handlePostQuickComment = async (e) => {
+          e.preventDefault();
+          if (!commentText.trim()) return;
+          setActionError('');
+          setSubmittingComment(true);
+          try {
+            await addTaskComment(activeCommentTask._id, activeCommentTask, commentText);
+            setCommentText('');
+          } catch (err) {
+            console.error('Error posting comment:', err);
+            setActionError(err?.message || 'Failed to post comment.');
+          } finally {
+            setSubmittingComment(false);
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 p-6 max-w-lg w-full max-h-[85vh] flex flex-col space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-stone-100 pb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center space-x-2">
+                    <span className="text-base">💬</span>
+                    <h2 className="text-lg font-bold text-slate-900 truncate">
+                      {activeCommentTask.title}
+                    </h2>
+                  </div>
+                  {(activeCommentTask.assignedToName || activeCommentTask.assignedToEmail) && (
+                    <span className="text-xs text-slate-500 block mt-0.5">
+                      Assigned to:{' '}
+                      <strong>
+                        {activeCommentTask.assignedToName || activeCommentTask.assignedToEmail}
+                      </strong>
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCommentTaskId(null);
+                    setCommentText('');
+                  }}
+                  className="text-slate-400 hover:text-slate-600 p-1 rounded-lg text-sm"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Existing Comment Messages */}
+              <div className="flex-1 overflow-y-auto space-y-3 pr-1 min-h-[160px] max-h-72">
+                {(!activeCommentTask.comments || activeCommentTask.comments.length === 0) ? (
+                  <div className="text-center py-8 text-slate-400 text-xs">
+                    No messages yet. Start communicating with your team!
+                  </div>
+                ) : (
+                  activeCommentTask.comments.map((c, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">
+                          {c.user || 'Member'}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {c.createdAt
+                            ? new Date(c.createdAt).toLocaleString([], {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                              })
+                            : ''}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                        {c.text}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Post Message Form */}
+              <form onSubmit={handlePostQuickComment} className="space-y-2 pt-2 border-t border-stone-100">
+                <textarea
+                  placeholder="Write a message to your team..."
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  rows="2"
+                  className="w-full px-3.5 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E44332] resize-none"
+                />
+                <div className="flex justify-end space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCommentTaskId(null);
+                      setCommentText('');
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-stone-100"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingComment || !commentText.trim()}
+                    className="px-4 py-2 bg-[#E44332] hover:bg-[#D33E31] disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-md shadow-[#E44332]/25 transition"
+                  >
+                    {submittingComment ? 'Sending...' : 'Send Message'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -1,72 +1,45 @@
-# Firebase Google Authentication & User-Specific Task Storage Guide
+# Firebase Authentication & Multi-Workspace Setup Guide
 
-## 1. Where Firebase & Google OAuth Configuration Goes
+## 1. Firebase & Google OAuth Configuration
 
 ### Frontend Environment Variables (`frontend/.env`)
 Vite reads environment variables prefixed with `VITE_` from `frontend/.env` during local development and production builds.
 
-1. Copy `frontend/.env.example` to `frontend/.env`:
-   ```bash
-   cp frontend/.env.example frontend/.env
-   ```
-2. Fill in the 6 values from **Firebase Console -> Project Settings -> General -> Your apps -> Web app**:
-   ```env
-   VITE_FIREBASE_API_KEY=...
-   VITE_FIREBASE_AUTH_DOMAIN=...
-   VITE_FIREBASE_PROJECT_ID=...
-   VITE_FIREBASE_STORAGE_BUCKET=...
-   VITE_FIREBASE_MESSAGING_SENDER_ID=...
-   VITE_FIREBASE_APP_ID=...
-   ```
-3. Never commit `frontend/.env` (excluded by `.gitignore`).
+```env
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
 
-### Google OAuth Client (`Task Management Web`)
-- **Do NOT put the Google OAuth Client Secret in frontend code or `VITE_*` variables.** Everything inside `frontend/` is bundled into public client-side JavaScript.
-- If using **Firebase Authentication's built-in Google Provider**:
-  1. Open **Firebase Console -> Authentication -> Sign-in method -> Google -> Enable**.
-  2. Under **Web SDK configuration**, Firebase normally auto-creates/links a Web Client ID, or you can expand **Web SDK configuration** and enter the **Web client ID** and **Web client secret** from your existing Google Cloud OAuth Client (`Task Management Web`) directly inside the **Firebase Console** (server-side inside Firebase, never in frontend code).
-  3. In **Google Cloud Console -> APIs & Services -> Credentials -> Task Management Web**:
-     - **Authorized JavaScript origins**:
-       - `https://kumaran247.github.io`
-       - `https://<your-firebase-project-id>.firebaseapp.com`
-       - `http://localhost:3000` (and `http://localhost:5173` if using default Vite port)
-     - **Authorized redirect URIs**:
-       - `https://<your-firebase-project-id>.firebaseapp.com/__/auth/handler`
-       - (If using a custom `authDomain`, use `https://<custom-auth-domain>/__/auth/handler`)
-  4. In **Firebase Console -> Authentication -> Settings -> Authorized domains**, ensure both are listed:
-     - `kumaran247.github.io`
-     - `localhost`
+Never commit `frontend/.env` (excluded by `.gitignore`) or store OAuth Client Secrets in frontend code.
+
+### Firebase Console Checklist (`task-management-8455c`)
+1. **Authentication -> Sign-in method**:
+   - Enable **Google** (and optionally **Email/Password** if you want email/password users to also collaborate in Shared Workspaces via Firebase UIDs).
+2. **Authentication -> Settings -> Authorized domains**:
+   - Ensure `kumaran247.github.io` and `localhost` are listed.
+3. **Cloud Firestore**:
+   - Open **Firestore Database -> Create database** (choose Production mode and your region).
+   - Deploy the rules from `firestore.rules` (either paste into **Firestore Database -> Rules -> Publish**, or run `firebase deploy --only firestore:rules` if using Firebase CLI).
 
 ---
 
-## 2. GitHub Pages & GitHub Actions Secrets Setup
+## 2. Firestore Collection Architecture
 
-This repository includes `.github/workflows/deploy.yml`, which builds `frontend/` and deploys `frontend/dist` to GitHub Pages.
-
-1. Go to **GitHub Repository -> Settings -> Secrets and variables -> Actions -> Repository secrets**.
-2. Add these 6 secrets:
-   - `VITE_FIREBASE_API_KEY`
-   - `VITE_FIREBASE_AUTH_DOMAIN`
-   - `VITE_FIREBASE_PROJECT_ID`
-   - `VITE_FIREBASE_STORAGE_BUCKET`
-   - `VITE_FIREBASE_MESSAGING_SENDER_ID`
-   - `VITE_FIREBASE_APP_ID`
-3. Go to **Settings -> Pages -> Build and deployment -> Source** and select **GitHub Actions**.
-4. Push to `main` (or trigger the workflow manually from **Actions**).
+- `users/{uid}`: Basic user directory (`uid`, `email`, `displayName`, `photoURL`, `updatedAt`) for member display.
+- `workspaces/{workspaceId}`:
+  - Personal workspaces use deterministic ID `personal_{uid}` (`type: 'personal'`, `ownerId: uid`, `memberIds: [uid]`).
+  - Shared workspaces use unique auto-generated IDs (`type: 'shared'`, `name`, `description`, `ownerId`, `memberIds`, `createdBy`, `createdAt`, `updatedAt`).
+- `workspaces/{workspaceId}/members/{uid}`: Membership and role (`owner`, `admin`, `member`), `email`, `displayName`, `photoURL`, `joinedAt`.
+- `workspaces/{workspaceId}/projects/{projectId}`: Workspace-scoped custom projects (`workspaceId`, `name`, `icon`, `color`, `description`, `createdBy`, `createdAt`, `updatedAt`).
+- `workspaces/{workspaceId}/tasks/{taskId}`: Workspace-scoped tasks (`workspaceId`, `title`, `description`, `status`, `priority`, `dueDate`, `project`, `tags`, `estimatedTime`, `comments`, `activities`, `createdBy`, `createdAt`, `updatedAt`).
+- `invitations/{invitationId}`: Pending/accepted/declined workspace invitations (`workspaceId`, `workspaceName`, `invitedEmail`, `invitedByUid`, `invitedByName`, `invitedByEmail`, `role`, `status`, `acceptedByUid`, `createdAt`, `updatedAt`).
 
 ---
 
-## 3. User-Specific Task Storage Integration Plan
+## 3. GitHub Pages & GitHub Actions Secrets
 
-### Current Behavior (Preserved)
-- Tasks are currently stored in `localStorage` under `taskflow_tasks_<userIdentifier>` (and synced with the Express/MongoDB backend when `VITE_API_URL` or `localhost:5000` is running).
-- For Firebase Google users, `userIdentifier` resolves to `user.uid` (`taskflow_tasks_<uid>`), isolating tasks per Firebase user on the browser without migrating or deleting any existing `localStorage` tasks.
-
-### Optional Cloud Storage Upgrade (Firestore)
-- `frontend/src/services/firestoreTaskService.js` provides a separate, opt-in Firestore task service using the per-user subcollection path:
-  - `users/{uid}/tasks/{taskId}`
-- `firestore.rules` enforces strict per-user isolation so authenticated users can only read, create, update, and delete tasks inside their own `users/{uid}/tasks` path (`request.auth != null && request.auth.uid == userId`).
-- To enable Firestore later:
-  1. Create a Firestore database in Firebase Console.
-  2. Deploy `firestore.rules` (`firebase deploy --only firestore:rules` or paste into Firebase Console -> Firestore Database -> Rules).
-  3. Wire `Dashboard.jsx` and `TaskDetails.jsx` to call `firestoreTaskService` when `user?.provider === 'google'` (with an explicit user-triggered import option if you later want to import existing `localStorage` tasks).
+Add all 6 `VITE_FIREBASE_*` keys under **GitHub Repository -> Settings -> Secrets and variables -> Actions -> Repository secrets**, and set **Settings -> Pages -> Build and deployment -> Source** to **GitHub Actions** so `.github/workflows/deploy.yml` builds and deploys `frontend/dist`.

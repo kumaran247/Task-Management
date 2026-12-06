@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import AuthBackground from '../components/AuthBackground';
@@ -67,8 +67,60 @@ const Login = () => {
 
   const displayError = error || authError;
 
+  const dragStartRef = useRef(null);
+  const [isDraggingPage, setIsDraggingPage] = useState(false);
+
+  const handlePointerDown = (e) => {
+    if (e.button && e.button !== 0) return;
+    if (e.target.closest('input, textarea, select, button, a, label')) return;
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      pointerType: e.pointerType || 'mouse',
+      triggered: false,
+    };
+  };
+
+  const handlePointerMove = (e) => {
+    const start = dragStartRef.current;
+    if (!start || start.triggered) return;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+
+    if (start.pointerType === 'mouse') {
+      if (Math.hypot(dx, dy) > 8) {
+        setIsDraggingPage(true);
+      }
+      if (Math.hypot(dx, dy) >= 75) {
+        start.triggered = true;
+        setIsDraggingPage(false);
+        dragStartRef.current = null;
+        navigate('/');
+      }
+    } else if (Math.abs(dx) >= 70 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      start.triggered = true;
+      setIsDraggingPage(false);
+      dragStartRef.current = null;
+      navigate('/');
+    }
+  };
+
+  const handlePointerEnd = () => {
+    dragStartRef.current = null;
+    setIsDraggingPage(false);
+  };
+
   return (
-    <div className="relative min-h-screen flex flex-col justify-between items-center py-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300 overflow-x-hidden">
+    <div
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      className={`relative min-h-screen flex flex-col justify-between items-center py-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300 overflow-x-hidden touch-pan-y ${
+        isDraggingPage ? 'select-none' : ''
+      }`}
+    >
       {/* 1. Modern Clean SaaS Background with Side Illustrations */}
       <AuthBackground />
 

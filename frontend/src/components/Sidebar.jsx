@@ -1,9 +1,28 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useWorkspace } from '../context/WorkspaceContext';
 import Logo from './Logo';
 
-const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProject, isOpen, setIsOpen }) => {
+const Sidebar = ({
+  currentTab,
+  setCurrentTab,
+  selectedProject,
+  setSelectedProject,
+  isOpen,
+  setIsOpen,
+  onOpenCreateWorkspace,
+}) => {
   const { user, logout } = useAuth();
+  const {
+    workspaces,
+    activeWorkspaceId,
+    pendingInvitations,
+    projects: workspaceProjects,
+    hiddenProjectNames = [],
+    isWorkspaceDeactivated,
+    switchWorkspace,
+  } = useWorkspace();
+
   const [avatarError, setAvatarError] = useState(false);
   const avatarUrl = user?.photoURL || user?.avatar;
   const displayName = user?.displayName || user?.name || 'User';
@@ -20,17 +39,44 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
     { id: 'calendar', label: 'Calendar', icon: '📅' },
     { id: 'analytics', label: 'Analytics', icon: '📊' },
     { id: 'ai', label: 'AI Assistant', icon: '🤖', badge: 'AI' },
+    {
+      id: 'workspaces',
+      label: 'Workspaces',
+      icon: '👥',
+      countBadge: pendingInvitations.length > 0 ? pendingInvitations.length : null,
+    },
   ];
 
-  const quickProjects = [
-    { name: 'Website Redesign', icon: '🚀', color: 'bg-[#E44332]' },
-    { name: 'Mobile App', icon: '📱', color: 'bg-purple-500' },
-    { name: 'API Platform', icon: '⚡', color: 'bg-emerald-500' },
-    { name: 'General', icon: '📁', color: 'bg-amber-500' },
-  ];
+  const defaultQuickProjects = [
+    { name: 'Website Redesign', icon: '🚀' },
+    { name: 'Mobile App', icon: '📱' },
+    { name: 'API Platform', icon: '⚡' },
+    { name: 'General', icon: '📁' },
+  ].filter((p) => !hiddenProjectNames.includes(p.name));
+
+  const quickProjects = [...defaultQuickProjects];
+  workspaceProjects.forEach((p) => {
+    if (!quickProjects.some((q) => q.name === p.name)) {
+      quickProjects.push({ name: p.name, icon: p.icon || '💼' });
+    }
+  });
 
   const handleNavClick = (tabId) => {
     setCurrentTab(tabId);
+    if (window.innerWidth < 1024 && setIsOpen) {
+      setIsOpen(false);
+    }
+  };
+
+  const handleSelectWorkspace = (workspaceId) => {
+    if (isWorkspaceDeactivated && isWorkspaceDeactivated(workspaceId)) {
+      setCurrentTab('workspaces');
+      if (window.innerWidth < 1024 && setIsOpen) {
+        setIsOpen(false);
+      }
+      return;
+    }
+    switchWorkspace(workspaceId);
     if (window.innerWidth < 1024 && setIsOpen) {
       setIsOpen(false);
     }
@@ -75,6 +121,75 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
 
         {/* Scrollable Navigation */}
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+          {/* Workspace Switcher */}
+          <div>
+            <div className="px-3 mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Workspaces
+              </span>
+              <div className="flex items-center space-x-1.5">
+                <button
+                  onClick={() => {
+                    if (onOpenCreateWorkspace) {
+                      onOpenCreateWorkspace();
+                    } else {
+                      handleNavClick('workspaces');
+                    }
+                  }}
+                  title="Create New Workspace"
+                  className="text-xs font-bold text-[#E44332] hover:bg-[#FFF0ED] px-1.5 py-0.5 rounded-md transition"
+                >
+                  + New
+                </button>
+                <button
+                  onClick={() => handleNavClick('workspaces')}
+                  title="Manage Workspaces"
+                  className="text-[11px] font-semibold text-slate-500 hover:text-[#E44332] transition"
+                >
+                  Manage
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              {workspaces.map((ws) => {
+                const isDeactivated = isWorkspaceDeactivated && isWorkspaceDeactivated(ws.id);
+                const isSelected = ws.id === activeWorkspaceId && !isDeactivated;
+                const isPersonal = ws.type === 'personal';
+
+                return (
+                  <button
+                    key={ws.id}
+                    onClick={() => handleSelectWorkspace(ws.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                      isDeactivated
+                        ? 'text-slate-400 bg-slate-50 border border-transparent opacity-75 hover:bg-stone-100'
+                        : isSelected
+                          ? 'bg-[#FFF0ED] text-[#E44332] border border-[#E44332]/30 font-semibold'
+                          : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900 border border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2 min-w-0">
+                      <span className="text-sm shrink-0">{isPersonal ? '🔒' : '👥'}</span>
+                      <span className="truncate">{ws.name}</span>
+                    </div>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0 ml-1 ${
+                        isDeactivated
+                          ? 'bg-amber-100 text-amber-800'
+                          : isSelected
+                            ? 'bg-[#E44332] text-white'
+                            : 'bg-stone-100 text-slate-500'
+                      }`}
+                    >
+                      {isDeactivated ? 'Off' : isPersonal ? 'Private' : 'Shared'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Main Navigation */}
           <div>
             <div className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -102,6 +217,13 @@ const Sidebar = ({ currentTab, setCurrentTab, selectedProject, setSelectedProjec
                         isActive ? 'bg-white/20 text-white' : 'bg-gradient-to-r from-amber-500 to-[#E44332] text-white shadow-sm'
                       }`}>
                         {item.badge}
+                      </span>
+                    )}
+                    {item.countBadge && (
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        isActive ? 'bg-white text-[#E44332]' : 'bg-[#E44332] text-white'
+                      }`}>
+                        {item.countBadge}
                       </span>
                     )}
                   </button>

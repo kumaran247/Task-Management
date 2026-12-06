@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const KanbanBoard = ({ tasks, onEdit, onDelete, onStatusChange, onNewTaskWithStatus, onViewDetails }) => {
+const KanbanBoard = ({ tasks, onEdit, onDelete, onStatusChange, onNewTaskWithStatus, onViewDetails, canDelete = true, showComments = true }) => {
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dragOverColumn, setDragOverColumn] = useState(null);
 
@@ -179,7 +179,7 @@ const KanbanBoard = ({ tasks, onEdit, onDelete, onStatusChange, onNewTaskWithSta
                             </span>
                           )}
 
-                          {task.comments && task.comments.length > 0 && (
+                          {showComments && task.comments && task.comments.length > 0 && (
                             <span className="text-[11px] text-slate-400 flex items-center space-x-0.5">
                               <span>💬</span>
                               <span>{task.comments.length}</span>
@@ -195,13 +195,15 @@ const KanbanBoard = ({ tasks, onEdit, onDelete, onStatusChange, onNewTaskWithSta
                           >
                             ✏️
                           </button>
-                          <button
-                            onClick={() => onDelete(task._id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-stone-100"
-                            title="Delete"
-                          >
-                            🗑️
-                          </button>
+                          {canDelete && (
+                            <button
+                              onClick={() => onDelete(task._id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-stone-100"
+                              title="Delete"
+                            >
+                              🗑️
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

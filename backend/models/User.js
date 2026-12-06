@@ -22,6 +22,16 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['user', 'admin'],
     default: 'user'
+  },
+  photoURL: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  preferences: {
+    defaultWorkspaceId: { type: String, default: '' },
+    dueAlertsEnabled: { type: Boolean, default: true },
+    commentAlertsEnabled: { type: Boolean, default: true },
   }
 }, {
   timestamps: true

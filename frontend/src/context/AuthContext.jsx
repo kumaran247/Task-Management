@@ -2,11 +2,51 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { authAPI } from '../services/api';
 import { isFirebaseConfigured } from '../config/firebase';
 import {
+  registerWithEmailFirebase,
   resolveGoogleRedirectResult,
+  sendFirebasePasswordReset,
+  signInWithEmailFirebase,
   signInWithGoogle,
   signOutFirebase,
   subscribeToFirebaseAuth,
+  updateFirebaseUserProfile,
 } from '../services/firebaseAuthService';
+
+const DEFAULT_PREFERENCES = {
+  defaultWorkspaceId: '',
+  dueAlertsEnabled: true,
+  commentAlertsEnabled: true,
+};
+
+const getPrefsStorageKey = (uid) => (uid ? `taskflow_user_prefs_${uid}` : null);
+const getDefaultWsStorageKey = (uid) => (uid ? `taskflow_default_workspace_${uid}` : null);
+
+const readCachedPreferences = (uid) => {
+  try {
+    const key = getPrefsStorageKey(uid);
+    if (!key) return { ...DEFAULT_PREFERENCES };
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    return {
+      defaultWorkspaceId: typeof parsed.defaultWorkspaceId === 'string' ? parsed.defaultWorkspaceId : '',
+      dueAlertsEnabled: parsed.dueAlertsEnabled !== false,
+      commentAlertsEnabled: parsed.commentAlertsEnabled !== false,
+    };
+  } catch {
+    return { ...DEFAULT_PREFERENCES };
+  }
+};
+
+const writeCachedPreferences = (uid, prefs) => {
+  try {
+    const key = getPrefsStorageKey(uid);
+    if (key) localStorage.setItem(key, JSON.stringify(prefs));
+    const wsKey = getDefaultWsStorageKey(uid);
+    if (wsKey) {
+      if (prefs?.defaultWorkspaceId) localStorage.setItem(wsKey, prefs.defaultWorkspaceId);
+      else localStorage.removeItem(wsKey);
+    }
+  } catch {}
+};
 
 const AuthContext = createContext();
 
@@ -88,31 +128,73 @@ export const clearStoredSession = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [preferences, setPreferences] = useState({ ...DEFAULT_PREFERENCES });
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const signingOutRef = useRef(false);
 
   const clearAuthError = useCallback(() => setAuthError(''), []);
 
+  // Sync profile overrides & saved preferences when an authenticated user session loads
+  useEffect(() => {
+    const uid = user?.uid || user?.id;
+    if (!uid) {
+      setPreferences({ ...DEFAULT_PREFERENCES });
+      return;
+    }
+
+    setPreferences(readCachedPreferences(uid));
+
+    let cancelled = false;
+    const syncProfileFromBackend = async () => {
+      try {
+        const res = await authAPI.getProfile();
+        if (cancelled || !res?.data) return;
+        const { profile, preferences: serverPrefs } = res.data;
+        if (serverPrefs) {
+          const normalizedPrefs = {
+            defaultWorkspaceId: serverPrefs.defaultWorkspaceId || '',
+            dueAlertsEnabled: serverPrefs.dueAlertsEnabled !== false,
+            commentAlertsEnabled: serverPrefs.commentAlertsEnabled !== false,
+          };
+          setPreferences(normalizedPrefs);
+          writeCachedPreferences(uid, normalizedPrefs);
+        }
+        if (profile && (profile.name || profile.photoURL || profile.createdAt)) {
+          setUser((prev) => {
+            if (!prev || (prev.uid || prev.id) !== uid) return prev;
+            const merged = {
+              ...prev,
+              name: profile.name || prev.name,
+              displayName: profile.displayName || profile.name || prev.displayName,
+              photoURL: profile.photoURL !== undefined ? (profile.photoURL || prev.photoURL) : prev.photoURL,
+              avatar: profile.photoURL !== undefined ? (profile.photoURL || prev.avatar) : prev.avatar,
+              createdAt: prev.createdAt || profile.createdAt || '',
+            };
+            try {
+              localStorage.setItem('user', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+        }
+      } catch {
+        // Offline / static hosting safely uses local cached preferences
+      }
+    };
+
+    syncProfileFromBackend();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, user?.id]);
+
   useEffect(() => {
     let isMounted = true;
     let unsubscribeFirebase = () => {};
 
-    const initAuth = async () => {
+    const initAuth = () => {
       if (isFirebaseConfigured) {
-        const redirectResult = await resolveGoogleRedirectResult();
-        if (!isMounted) return;
-
-        if (redirectResult.error) {
-          setAuthError(redirectResult.error);
-        }
-
-        if (redirectResult.user) {
-          persistSession(redirectResult.user, redirectResult.token, 'firebase');
-          setUser(redirectResult.user);
-          setLoading(false);
-        }
-
+        // Subscribe immediately so persisted IndexedDB auth resolves without waiting on network
         unsubscribeFirebase = subscribeToFirebaseAuth(
           (firebaseUser, firebaseToken) => {
             if (!isMounted || signingOutRef.current) return;
@@ -148,6 +230,19 @@ export const AuthProvider = ({ children }) => {
             setLoading(false);
           }
         );
+
+        // Resolve any redirect sign-in in parallel without blocking initial render
+        resolveGoogleRedirectResult().then((redirectResult) => {
+          if (!isMounted) return;
+          if (redirectResult.error) {
+            setAuthError(redirectResult.error);
+          }
+          if (redirectResult.user) {
+            persistSession(redirectResult.user, redirectResult.token, 'firebase');
+            setUser(redirectResult.user);
+            setLoading(false);
+          }
+        });
       } else {
         const storedProvider = localStorage.getItem(AUTH_PROVIDER_KEY);
         if (storedProvider === 'firebase') {
@@ -193,10 +288,27 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     setAuthError('');
     try {
+      const cleanEmail = (email || '').trim().toLowerCase();
+
+      // Try Firebase Email/Password authentication first when configured
+      if (isFirebaseConfigured) {
+        const fbResult = await signInWithEmailFirebase(cleanEmail, password);
+        if (fbResult.success && fbResult.user) {
+          persistSession(fbResult.user, fbResult.token, 'firebase');
+          setUser(fbResult.user);
+          return { success: true };
+        }
+        if (
+          fbResult.code !== 'auth/not-configured' &&
+          fbResult.code !== 'auth/operation-not-allowed'
+        ) {
+          return { success: false, error: fbResult.error || 'Invalid email or password' };
+        }
+      }
+
       // Ensure any prior Firebase Google session cannot resurface on refresh
       await signOutFirebase().catch(() => {});
 
-      const cleanEmail = (email || '').trim().toLowerCase();
       let response;
       try {
         response = await authAPI.login({ email: cleanEmail, password });
@@ -245,11 +357,28 @@ export const AuthProvider = ({ children }) => {
   const register = async (name, email, password) => {
     setAuthError('');
     try {
+      const cleanEmail = (email || '').trim().toLowerCase();
+      const cleanName = (name || cleanEmail.split('@')[0]).trim();
+
+      // Try Firebase Email/Password registration first when configured
+      if (isFirebaseConfigured) {
+        const fbResult = await registerWithEmailFirebase(cleanName, cleanEmail, password);
+        if (fbResult.success && fbResult.user) {
+          persistSession(fbResult.user, fbResult.token, 'firebase');
+          setUser(fbResult.user);
+          return { success: true };
+        }
+        if (
+          fbResult.code !== 'auth/not-configured' &&
+          fbResult.code !== 'auth/operation-not-allowed'
+        ) {
+          return { success: false, error: fbResult.error || 'Registration failed' };
+        }
+      }
+
       // Ensure any prior Firebase Google session cannot resurface on refresh
       await signOutFirebase().catch(() => {});
 
-      const cleanEmail = (email || '').trim().toLowerCase();
-      const cleanName = (name || cleanEmail.split('@')[0]).trim();
       let response;
       try {
         response = await authAPI.register({ name: cleanName, email: cleanEmail, password });
@@ -333,13 +462,116 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateProfileDetails = async ({ displayName, photoURL = '' }) => {
+    if (!user) {
+      throw new Error('You must be signed in to update your profile.');
+    }
+    const cleanName = String(displayName || '').trim();
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      throw new Error('Display name must be between 2 and 80 characters.');
+    }
+    const cleanPhoto = typeof photoURL === 'string' ? photoURL.trim() : '';
+    if (cleanPhoto && !/^https?:\/\/.+/i.test(cleanPhoto)) {
+      throw new Error('Profile photo URL must start with http:// or https://.');
+    }
+
+    let firebaseMapped = null;
+    if (user.provider === 'google' || user.provider === 'firebase-password') {
+      try {
+        firebaseMapped = await updateFirebaseUserProfile({
+          displayName: cleanName,
+          photoURL: cleanPhoto,
+        });
+      } catch (fbErr) {
+        throw new Error(fbErr?.message || 'Failed to update Firebase profile.');
+      }
+    }
+
+    let backendProfile = null;
+    try {
+      const res = await authAPI.updateProfile({
+        name: cleanName,
+        displayName: cleanName,
+        photoURL: cleanPhoto,
+      });
+      backendProfile = res?.data?.profile || null;
+    } catch (apiErr) {
+      if (apiErr?.response?.data?.message) {
+        throw new Error(apiErr.response.data.message);
+      }
+      // If offline/static hosting without backend URL, Firebase / local session still persists cleanly
+    }
+
+    const updatedUser = {
+      ...user,
+      ...(firebaseMapped || {}),
+      name: backendProfile?.name || cleanName,
+      displayName: backendProfile?.displayName || cleanName,
+      photoURL: cleanPhoto,
+      avatar: cleanPhoto,
+    };
+    const token = localStorage.getItem('token');
+    const provider = localStorage.getItem(AUTH_PROVIDER_KEY) || (user.provider === 'local' ? 'local' : 'firebase');
+    persistSession(updatedUser, token, provider);
+    setUser(updatedUser);
+    return updatedUser;
+  };
+
+  const updatePreferences = async (partialPrefs) => {
+    const uid = user?.uid || user?.id;
+    if (!uid) throw new Error('You must be signed in to update preferences.');
+
+    const nextPrefs = {
+      defaultWorkspaceId:
+        partialPrefs.defaultWorkspaceId !== undefined
+          ? String(partialPrefs.defaultWorkspaceId || '').trim()
+          : preferences.defaultWorkspaceId,
+      dueAlertsEnabled:
+        partialPrefs.dueAlertsEnabled !== undefined
+          ? Boolean(partialPrefs.dueAlertsEnabled)
+          : preferences.dueAlertsEnabled,
+      commentAlertsEnabled:
+        partialPrefs.commentAlertsEnabled !== undefined
+          ? Boolean(partialPrefs.commentAlertsEnabled)
+          : preferences.commentAlertsEnabled,
+    };
+
+    try {
+      const res = await authAPI.updatePreferences(nextPrefs);
+      if (res?.data?.preferences) {
+        setPreferences(res.data.preferences);
+        writeCachedPreferences(uid, res.data.preferences);
+        return res.data.preferences;
+      }
+    } catch (apiErr) {
+      if (apiErr?.response?.data?.message) {
+        throw new Error(apiErr.response.data.message);
+      }
+    }
+
+    setPreferences(nextPrefs);
+    writeCachedPreferences(uid, nextPrefs);
+    return nextPrefs;
+  };
+
+  const requestPasswordReset = async () => {
+    if (!user?.email || user.provider !== 'firebase-password') {
+      throw new Error('Password reset emails are only supported for Firebase email/password accounts.');
+    }
+    await sendFirebasePasswordReset(user.email);
+  };
+
   const value = {
     user,
+    preferences,
     login,
     register,
     loginWithGoogle,
     googleLogin: loginWithGoogle,
     logout,
+    updateProfileDetails,
+    updatePreferences,
+    requestPasswordReset,
     loading,
     authError,
     clearAuthError,

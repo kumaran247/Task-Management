@@ -1,14 +1,20 @@
 import {
   browserLocalPersistence,
+  createUserWithEmailAndPassword,
   getRedirectResult,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   auth,
+  db,
   firebaseInitError,
   googleProvider,
   isFirebaseConfigured,
@@ -32,6 +38,15 @@ export const mapFirebaseUser = (firebaseUser) => {
     ? firebaseUser.email.split('@')[0]
     : 'User';
 
+  const providerIds = Array.isArray(firebaseUser.providerData)
+    ? firebaseUser.providerData.map((p) => p?.providerId).filter(Boolean)
+    : [];
+
+  const isPasswordOnly =
+    providerIds.length > 0 &&
+    !providerIds.includes('google.com') &&
+    providerIds.includes('password');
+
   return {
     uid: firebaseUser.uid,
     id: firebaseUser.uid,
@@ -41,9 +56,35 @@ export const mapFirebaseUser = (firebaseUser) => {
     photoURL: firebaseUser.photoURL || '',
     avatar: firebaseUser.photoURL || '',
     emailVerified: Boolean(firebaseUser.emailVerified),
-    provider: 'google',
+    provider: isPasswordOnly ? 'firebase-password' : 'google',
+    createdAt: firebaseUser.metadata?.creationTime || '',
+    lastSignInAt: firebaseUser.metadata?.lastSignInTime || '',
     role: 'user',
   };
+};
+
+/**
+ * Persist basic non-sensitive directory profile in /users/{uid} for member display.
+ */
+export const syncUserDirectoryProfile = async (user) => {
+  if (!isFirebaseConfigured || !db || !auth?.currentUser || !user?.uid) {
+    return;
+  }
+  try {
+    await setDoc(
+      doc(db, 'users', user.uid),
+      {
+        uid: user.uid,
+        email: (user.email || '').toLowerCase(),
+        displayName: user.displayName || user.name || 'User',
+        photoURL: user.photoURL || '',
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('User profile directory sync warning:', err);
+  }
 };
 
 /**
@@ -81,7 +122,7 @@ export const getFirebaseAuthErrorDetails = (error) => {
         code,
         cancelled: false,
         message:
-          'Google Sign-In is not enabled in Firebase Authentication. Enable the Google provider in Firebase Console.',
+          'This sign-in method is not enabled in Firebase Authentication. Enable it in Firebase Console.',
       };
 
     case 'auth/invalid-api-key':
@@ -98,7 +139,7 @@ export const getFirebaseAuthErrorDetails = (error) => {
       return {
         code,
         cancelled: false,
-        message: 'Network error while connecting to Google Sign-In. Check your internet connection and try again.',
+        message: 'Network error while connecting to Firebase Authentication. Check your internet connection and try again.',
       };
 
     case 'auth/account-exists-with-different-credential':
@@ -106,6 +147,29 @@ export const getFirebaseAuthErrorDetails = (error) => {
         code,
         cancelled: false,
         message: 'An account already exists with this email using a different sign-in method.',
+      };
+
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return {
+        code,
+        cancelled: false,
+        message: 'Invalid email or password.',
+      };
+
+    case 'auth/email-already-in-use':
+      return {
+        code,
+        cancelled: false,
+        message: 'An account with this email already exists.',
+      };
+
+    case 'auth/weak-password':
+      return {
+        code,
+        cancelled: false,
+        message: 'Password should be at least 6 characters.',
       };
 
     case 'auth/user-disabled':
@@ -136,7 +200,7 @@ export const getFirebaseAuthErrorDetails = (error) => {
       return {
         code,
         cancelled: false,
-        message: error?.message || 'Google authentication failed. Please try again.',
+        message: error?.message || 'Authentication failed. Please try again.',
       };
   }
 };
@@ -177,9 +241,11 @@ export const signInWithGoogle = async () => {
     await setPersistence(auth, browserLocalPersistence);
     const credential = await signInWithPopup(auth, googleProvider);
     const token = await credential.user.getIdToken();
+    const mapped = mapFirebaseUser(credential.user);
+    syncUserDirectoryProfile(mapped);
     return {
       success: true,
-      user: mapFirebaseUser(credential.user),
+      user: mapped,
       token,
     };
   } catch (error) {
@@ -215,6 +281,52 @@ export const signInWithGoogle = async () => {
 };
 
 /**
+ * Sign in with email and password via Firebase Authentication.
+ */
+export const signInWithEmailFirebase = async (email, password) => {
+  if (!isFirebaseConfigured || !auth) {
+    return { success: false, code: 'auth/not-configured' };
+  }
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    const credential = await signInWithEmailAndPassword(auth, email, password);
+    const token = await credential.user.getIdToken();
+    const mapped = mapFirebaseUser(credential.user);
+    syncUserDirectoryProfile(mapped);
+    return { success: true, user: mapped, token };
+  } catch (error) {
+    const details = getFirebaseAuthErrorDetails(error);
+    return { success: false, code: details.code, error: details.message };
+  }
+};
+
+/**
+ * Register a new email and password account via Firebase Authentication.
+ */
+export const registerWithEmailFirebase = async (name, email, password) => {
+  if (!isFirebaseConfigured || !auth) {
+    return { success: false, code: 'auth/not-configured' };
+  }
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    if (name) {
+      await updateProfile(credential.user, { displayName: name });
+    }
+    const token = await credential.user.getIdToken();
+    const mapped = mapFirebaseUser({
+      ...credential.user,
+      displayName: name || credential.user.displayName,
+    });
+    syncUserDirectoryProfile(mapped);
+    return { success: true, user: mapped, token };
+  } catch (error) {
+    const details = getFirebaseAuthErrorDetails(error);
+    return { success: false, code: details.code, error: details.message };
+  }
+};
+
+/**
  * Complete any pending redirect-based Google sign-in on startup.
  */
 export const resolveGoogleRedirectResult = async () => {
@@ -228,8 +340,10 @@ export const resolveGoogleRedirectResult = async () => {
       return { user: null, token: null, error: null };
     }
     const token = await result.user.getIdToken();
+    const mapped = mapFirebaseUser(result.user);
+    syncUserDirectoryProfile(mapped);
     return {
-      user: mapFirebaseUser(result.user),
+      user: mapped,
       token,
       error: null,
     };
@@ -259,7 +373,9 @@ export const subscribeToFirebaseAuth = (onAuthChange, onSessionInvalid) => {
 
     try {
       const token = await firebaseUser.getIdToken();
-      onAuthChange(mapFirebaseUser(firebaseUser), token);
+      const mapped = mapFirebaseUser(firebaseUser);
+      syncUserDirectoryProfile(mapped);
+      onAuthChange(mapped, token);
     } catch (error) {
       const code = error?.code || '';
       if (SESSION_INVALID_CODES.has(code)) {
@@ -275,7 +391,6 @@ export const subscribeToFirebaseAuth = (onAuthChange, onSessionInvalid) => {
         return;
       }
 
-      // Fall back to cached user object on transient token check issues
       onAuthChange(mapFirebaseUser(firebaseUser), null);
     }
   });
@@ -289,6 +404,33 @@ export const getActiveFirebaseToken = async (forceRefresh = false) => {
     return null;
   }
   return auth.currentUser.getIdToken(forceRefresh);
+};
+
+/**
+ * Update displayName and photoURL on the active Firebase Authentication user.
+ */
+export const updateFirebaseUserProfile = async ({ displayName, photoURL }) => {
+  if (!isFirebaseConfigured || !auth?.currentUser) {
+    return null;
+  }
+  await updateProfile(auth.currentUser, {
+    displayName: displayName || auth.currentUser.displayName || '',
+    photoURL: typeof photoURL === 'string' ? photoURL : auth.currentUser.photoURL || '',
+  });
+  await auth.currentUser.reload().catch(() => {});
+  const mapped = mapFirebaseUser(auth.currentUser);
+  await syncUserDirectoryProfile(mapped);
+  return mapped;
+};
+
+/**
+ * Send a Firebase password reset email for email/password accounts.
+ */
+export const sendFirebasePasswordReset = async (email) => {
+  if (!isFirebaseConfigured || !auth || !email) {
+    throw new Error('Password reset is unavailable for this session.');
+  }
+  await sendPasswordResetEmail(auth, email);
 };
 
 /**

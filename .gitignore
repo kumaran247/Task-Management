@@ -14,11 +14,14 @@ node_modules/
 dist/
 build/
 out/
+coverage/
+.vite/
 
 .vscode/
 .idea/
 
 *.log
+*.tmp
 
 .DS_Store
 Thumbs.db

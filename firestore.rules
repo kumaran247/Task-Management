@@ -2,27 +2,376 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Isolate all user profile data and private tasks by Firebase Auth UID.
-    // Users can only read and write documents inside their own /users/{userId} subtree.
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
 
+    // -------------------------------------------------------------------------
+    // Core Auth Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function authUid() {
+      return request.auth.uid;
+    }
+
+    function hasAuthEmail() {
+      return isSignedIn() && request.auth.token.email is string && request.auth.token.email.size() > 0;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    // -------------------------------------------------------------------------
+    // Workspace & Membership Helpers
+    // -------------------------------------------------------------------------
+    function workspacePath(workspaceId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId);
+    }
+
+    function memberPath(workspaceId, uid) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid);
+    }
+
+    function workspaceExists(workspaceId) {
+      return exists(workspacePath(workspaceId));
+    }
+
+    function getWorkspace(workspaceId) {
+      return get(workspacePath(workspaceId));
+    }
+
+    function isPersonalWorkspaceId(workspaceId) {
+      return workspaceId == ('personal_' + authUid())
+        || workspaceId.matches('^personal_' + authUid() + '_[a-zA-Z0-9_-]+$');
+    }
+
+    function isMemberDocPresent(workspaceId, uid) {
+      return exists(memberPath(workspaceId, uid));
+    }
+
+    function getMemberRole(workspaceId, uid) {
+      return get(memberPath(workspaceId, uid)).data.role;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isSignedIn()
+        && workspaceExists(workspaceId)
+        && getWorkspace(workspaceId).data.ownerId == authUid();
+    }
+
+    function isActiveMemberStatus(workspaceId, uid) {
+      return !('status' in get(memberPath(workspaceId, uid)).data)
+        || get(memberPath(workspaceId, uid)).data.status != 'deactivated';
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isSignedIn()
+        && workspaceExists(workspaceId)
+        && (
+          (getWorkspace(workspaceId).data.type == 'personal' && getWorkspace(workspaceId).data.ownerId == authUid())
+          || (
+            getWorkspace(workspaceId).data.type == 'shared'
+            && authUid() in getWorkspace(workspaceId).data.memberIds
+            && isMemberDocPresent(workspaceId, authUid())
+            && isActiveMemberStatus(workspaceId, authUid())
+          )
+        );
+    }
+
+    function isWorkspaceAdminOrOwner(workspaceId) {
+      return isWorkspaceMember(workspaceId)
+        && (
+          isWorkspaceOwner(workspaceId)
+          || getMemberRole(workspaceId, authUid()) in ['owner', 'admin']
+        );
+    }
+
+    function isJoiningWithValidInvitation(workspaceId) {
+      let postMember = getAfter(memberPath(workspaceId, authUid()));
+      let invId = postMember.data.invitationId;
+      let preInv = get(/databases/$(database)/documents/invitations/$(invId));
+      let postInv = getAfter(/databases/$(database)/documents/invitations/$(invId));
+
+      return hasAuthEmail()
+        && resource.data.type == 'shared'
+        && !(authUid() in resource.data.memberIds)
+        && authUid() in request.resource.data.memberIds
+        && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+        && postMember.data.uid == authUid()
+        && postMember.data.role in ['member', 'admin']
+        && invId is string
+        && exists(/databases/$(database)/documents/invitations/$(invId))
+        && preInv.data.status == 'pending'
+        && preInv.data.workspaceId == workspaceId
+        && preInv.data.invitedEmail == authEmailLower()
+        && preInv.data.role == postMember.data.role
+        && postInv.data.status == 'accepted'
+        && postInv.data.acceptedByUid == authUid();
+    }
+
+    function isSelfLeavingSharedWorkspace(workspaceId) {
+      return isSignedIn()
+        && resource.data.type == 'shared'
+        && resource.data.ownerId != authUid()
+        && authUid() in resource.data.memberIds
+        && !(authUid() in request.resource.data.memberIds)
+        && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+        && resource.data.memberIds.size() == request.resource.data.memberIds.size() + 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+        && !existsAfter(memberPath(workspaceId, authUid()));
+    }
+
+    function isValidOwnerMemberRemoval(workspaceId) {
+      return isWorkspaceOwner(workspaceId)
+        && resource.data.type == 'shared'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+        && resource.data.ownerId in request.resource.data.memberIds
+        && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
+    }
+
+    function isValidAdminMemberRemoval(workspaceId) {
+      return isWorkspaceAdminOrOwner(workspaceId)
+        && resource.data.type == 'shared'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+        && resource.data.ownerId in request.resource.data.memberIds
+        && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
+    }
+
+    function isValidOwnershipTransfer(workspaceId) {
+      let newOwnerId = request.resource.data.ownerId;
+      return isWorkspaceOwner(workspaceId)
+        && resource.data.type == 'shared'
+        && newOwnerId is string
+        && newOwnerId != resource.data.ownerId
+        && newOwnerId in resource.data.memberIds
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerId', 'updatedAt'])
+        && getAfter(memberPath(workspaceId, newOwnerId)).data.role == 'owner'
+        && getAfter(memberPath(workspaceId, authUid())).data.role in ['member', 'admin'];
+    }
+
+    // -------------------------------------------------------------------------
+    // User Directory Profiles (/users/{userId})
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && authUid() == userId
+        && request.resource.data.uid == authUid();
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Workspaces (/workspaces/{workspaceId})
+    // -------------------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && (
+        (resource.data.type == 'personal' && resource.data.ownerId == authUid())
+        || (resource.data.type == 'shared' && authUid() in resource.data.memberIds)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.ownerId == authUid()
+        || (resource.data.type == 'shared' && authUid() in resource.data.memberIds)
+      );
+
+      allow create: if isSignedIn() && (
+        (
+          request.resource.data.type == 'personal'
+          && isPersonalWorkspaceId(workspaceId)
+          && request.resource.data.ownerId == authUid()
+          && request.resource.data.createdBy == authUid()
+          && request.resource.data.memberIds == [authUid()]
+        )
+        || (
+          request.resource.data.type == 'shared'
+          && !workspaceId.matches('personal_.*')
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.ownerId == authUid()
+          && request.resource.data.createdBy == authUid()
+          && request.resource.data.memberIds == [authUid()]
+          && getAfter(memberPath(workspaceId, authUid())).data.uid == authUid()
+          && getAfter(memberPath(workspaceId, authUid())).data.role == 'owner'
+        )
+      );
+
+      allow update: if isSignedIn() && (
+        // Owner editing workspace name/description (only for shared workspaces or personal metadata)
+        (
+          resource.data.ownerId == authUid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+        )
+        // Owner transferring ownership to an existing member
+        || isValidOwnershipTransfer(workspaceId)
+        // Owner or Admin removing a member
+        || isValidOwnerMemberRemoval(workspaceId)
+        || isValidAdminMemberRemoval(workspaceId)
+        // Non-owner leaving a shared workspace
+        || isSelfLeavingSharedWorkspace(workspaceId)
+        // Invited user atomically joining via pending invitation
+        || isJoiningWithValidInvitation(workspaceId)
+      );
+
+      // Only the Owner can delete a shared workspace; personal workspaces are protected
+      allow delete: if isSignedIn()
+        && resource.data.type == 'shared'
+        && resource.data.ownerId == authUid();
+
+      // -----------------------------------------------------------------------
+      // Workspace Members (/workspaces/{workspaceId}/members/{memberUid})
+      // -----------------------------------------------------------------------
+      match /members/{memberUid} {
+        allow read: if isWorkspaceMember(workspaceId);
+
+        allow create: if isSignedIn() && (
+          // Workspace creator creating their own owner membership doc
+          (
+            memberUid == authUid()
+            && request.resource.data.uid == authUid()
+            && request.resource.data.role == 'owner'
+            && getAfter(workspacePath(workspaceId)).data.ownerId == authUid()
+          )
+          // Invited user joining shared workspace via valid pending invitation
+          || (
+            memberUid == authUid()
+            && request.resource.data.uid == authUid()
+            && request.resource.data.role in ['member', 'admin']
+            && request.resource.data.invitationId is string
+            && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId))
+            && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == 'pending'
+            && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.workspaceId == workspaceId
+            && hasAuthEmail()
+            && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.invitedEmail == authEmailLower()
+            && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role
+            && getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == 'accepted'
+          )
+        );
+
+        allow update: if isWorkspaceOwner(workspaceId)
+          && getWorkspace(workspaceId).data.type == 'shared'
+          && request.resource.data.uid == resource.data.uid
+          && (
+            // Admin assigning member role or activating/deactivating a non-admin member
+            (
+              memberUid != getWorkspace(workspaceId).data.ownerId
+              && request.resource.data.role in ['admin', 'member']
+              && (!('status' in request.resource.data) || request.resource.data.status in ['active', 'deactivated'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])
+            )
+            // Admin transfer: new Admin becomes owner and previous Admin is replaced as member
+            || (
+              request.resource.data.role in ['owner', 'admin', 'member']
+              && getAfter(workspacePath(workspaceId)).data.ownerId != getWorkspace(workspaceId).data.ownerId
+            )
+          );
+
+        allow delete: if isSignedIn() && (
+          // Owner deleting workspace or removing any non-owner member
+          (isWorkspaceOwner(workspaceId) && (memberUid != authUid() || !existsAfter(workspacePath(workspaceId))))
+          // Admin removing a regular 'member' (cannot remove Owner or other Admins)
+          || (isWorkspaceAdminOrOwner(workspaceId) && resource.data.role == 'member')
+          // Non-owner member leaving the shared workspace
+          || (memberUid == authUid() && resource.data.role != 'owner')
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // Workspace Projects (/workspaces/{workspaceId}/projects/{projectId})
+      // -----------------------------------------------------------------------
+      match /projects/{projectId} {
+        allow read: if isWorkspaceMember(workspaceId);
+
+        allow create: if isWorkspaceAdminOrOwner(workspaceId)
+          && request.resource.data.workspaceId == workspaceId
+          && request.resource.data.createdBy == authUid()
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0;
+
+        allow update: if isWorkspaceAdminOrOwner(workspaceId)
+          && request.resource.data.workspaceId == workspaceId
+          && request.resource.data.createdBy == resource.data.createdBy;
+
+        allow delete: if isWorkspaceAdminOrOwner(workspaceId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Workspace Tasks (/workspaces/{workspaceId}/tasks/{taskId})
+      // -----------------------------------------------------------------------
       match /tasks/{taskId} {
-        allow read: if request.auth != null && request.auth.uid == userId;
-        allow create: if request.auth != null
-          && request.auth.uid == userId
-          && request.resource.data.userId == request.auth.uid;
-        allow update: if request.auth != null
-          && request.auth.uid == userId
-          && resource.data.userId == request.auth.uid
-          && request.resource.data.userId == request.auth.uid;
-        allow delete: if request.auth != null
-          && request.auth.uid == userId
-          && resource.data.userId == request.auth.uid;
+        allow read: if isWorkspaceMember(workspaceId);
+
+        allow create: if isWorkspaceMember(workspaceId)
+          && request.resource.data.workspaceId == workspaceId
+          && request.resource.data.createdBy == authUid()
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0;
+
+        allow update: if isWorkspaceMember(workspaceId)
+          && request.resource.data.workspaceId == workspaceId
+          && request.resource.data.createdBy == resource.data.createdBy;
+
+        // Owner and Admin can delete workspace tasks (Owner in personal or shared)
+        allow delete: if isWorkspaceAdminOrOwner(workspaceId);
       }
     }
 
-    // Deny all other collection access by default
+    // -------------------------------------------------------------------------
+    // Workspace Invitations (/invitations/{invitationId})
+    // -------------------------------------------------------------------------
+    match /invitations/{invitationId} {
+      allow read: if isSignedIn() && (
+        (hasAuthEmail() && resource.data.invitedEmail == authEmailLower())
+        || isWorkspaceAdminOrOwner(resource.data.workspaceId)
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.workspaceId is string
+        && workspaceExists(request.resource.data.workspaceId)
+        && getWorkspace(request.resource.data.workspaceId).data.type == 'shared'
+        && isWorkspaceAdminOrOwner(request.resource.data.workspaceId)
+        && request.resource.data.invitedByUid == authUid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role in ['member', 'admin']
+        && request.resource.data.invitedEmail is string
+        && request.resource.data.invitedEmail.size() > 3
+        && (!hasAuthEmail() || request.resource.data.invitedEmail != authEmailLower());
+
+      allow update: if isSignedIn()
+        && hasAuthEmail()
+        && resource.data.invitedEmail == authEmailLower()
+        && resource.data.status == 'pending'
+        && (
+          // Decline invitation
+          (
+            request.resource.data.status == 'declined'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // Accept invitation (must simultaneously create member doc & join workspace)
+          || (
+            request.resource.data.status == 'accepted'
+            && request.resource.data.acceptedByUid == authUid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAt'])
+            && existsAfter(memberPath(resource.data.workspaceId, authUid()))
+            && authUid() in getAfter(workspacePath(resource.data.workspaceId)).data.memberIds
+          )
+        );
+
+      // Owner/Admin can cancel pending invitations or clean up when deleting workspace
+      allow delete: if isSignedIn() && (
+        isWorkspaceAdminOrOwner(resource.data.workspaceId)
+        || (workspaceExists(resource.data.workspaceId) && getWorkspace(resource.data.workspaceId).data.ownerId == authUid())
+        || (hasAuthEmail() && resource.data.invitedEmail == authEmailLower())
+      );
+    }
+
+    // Deny all other paths by default
     match /{document=**} {
       allow read, write: if false;
     }
