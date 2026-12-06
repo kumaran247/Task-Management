@@ -234,7 +234,6 @@ Task-Management/
 ├── FIREBASE_SETUP.md                    # Firebase Auth, Firestore & GitHub Pages guide
 ├── index.html                           # Root GitHub Pages entry point loading ./assets/*
 ├── LICENSE                              # MIT License
-├── TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md
 └── README.md
 ```
 
@@ -361,7 +360,7 @@ Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token o
   - **Frontend:** Root [`index.html`](./index.html) + `./assets/*` allows direct **GitHub Pages -> Deploy from a branch (`main` / `(root)`)** hosting, while [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) also supports **GitHub Actions** deployment from `frontend/dist`.
   - **Backend:** Requires hosting `backend/` on a Node.js host (Render, Railway, Fly.io, or VPS) with `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY`, plus setting `VITE_API_URL` in frontend build secrets.
   - **Cloud Firestore:** [`firestore.rules`](./firestore.rules) enforces strict authentication/membership/role rules and must be published once Cloud Firestore API is enabled in Firebase Console (`task-management-8455c`).
-- **QA & Testing Summary ([`TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md`](./TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md)):**
+- **QA & Testing Summary:**
   - **Isolated MongoDB CRUD (`12/12` PASS):** User registration/login, profile & preference persistence, filtered queries, comments, cross-user `404` isolation, invalid `ObjectId`/`enum` `400` validation, and AI grounding.
   - **5-Account Multi-User Flow (`PASS`):** Verified registration, RBAC invitations, max `1 Admin / 10 Members` limits, deactivation/reactivation (`403`/`200`), Admin role transfer, assigned tasks, comments, `NotificationCenter` self-comment exclusion, deterministic analytics, component SSR rendering, and all 4 live Gemini AI endpoints.
   - **AI Security & Build Checks (`9/9` PASS):** Verified `vite build` (`frontend/dist/`), backend `node --check`, rate limiting (`429`), strict token guards (`401`/`403`), and clean bundle hygiene.
