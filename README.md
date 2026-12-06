@@ -23,6 +23,7 @@
     <a href="https://github.com/kumaran247/Task-Management/stargazers"><img src="https://img.shields.io/github/stars/kumaran247/Task-Management?style=for-the-badge&color=E84535" alt="GitHub Stars" /></a>
     <a href="https://github.com/kumaran247/Task-Management/network/members"><img src="https://img.shields.io/github/forks/kumaran247/Task-Management?style=for-the-badge&color=FF8A3D" alt="GitHub Forks" /></a>
     <a href="https://github.com/kumaran247/Task-Management/issues"><img src="https://img.shields.io/github/issues/kumaran247/Task-Management?style=for-the-badge&color=2563EB" alt="GitHub Issues" /></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge" alt="MIT License" /></a>
   </p>
 
   <br />
@@ -241,6 +242,7 @@ Task-Management/
 │   └── vite.config.js
 ├── firestore.rules                      # Strict Firestore security rules
 ├── FIREBASE_SETUP.md                    # Firebase Auth, Firestore & GitHub Pages guide
+├── LICENSE                              # MIT License
 ├── TASKFLOW_AI_COMPLETE_WEBSITE_QA_REPORT.md
 └── README.md
 ```
@@ -410,7 +412,7 @@ Thank you for exploring **TaskFlow AI**! Built to unify clean UI workflows, isol
 - **GitHub:** https://github.com/kumaran247
 - **Repository:** https://github.com/kumaran247/Task-Management
 - **LinkedIn:** https://www.linkedin.com/in/kumaran24/
-- **License:** ISC (see [`backend/package.json`](./backend/package.json); no separate root `LICENSE` file is included yet)
+- **License:** Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for more information.
 
 <div align="center">
   ⭐ <strong>If you found this project helpful, please consider giving it a star on GitHub!</strong> ⭐
