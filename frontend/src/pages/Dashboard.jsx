@@ -38,6 +38,7 @@ const Dashboard = () => {
   const [commentTaskId, setCommentTaskId] = useState(null);
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [syncingLocalTasks, setSyncingLocalTasks] = useState(false);
 
   const { user, isAuthenticated, logout } = useAuth();
   const {
@@ -54,6 +55,8 @@ const Dashboard = () => {
     tasksLoading,
     workspaceError,
     clearWorkspaceError,
+    unsyncedLocalTasksCount = 0,
+    syncLocalTasksToServer,
     canDeleteTasks,
     canManageProjects,
     createTask,
@@ -286,6 +289,34 @@ const Dashboard = () => {
                 className="ml-4 font-bold opacity-70 hover:opacity-100"
               >
                 ✕
+              </button>
+            </div>
+          )}
+
+          {/* Optional Explicit Local-to-Server Task Migration Banner */}
+          {unsyncedLocalTasksCount > 0 && !workspaceError && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs font-semibold flex flex-wrap items-center justify-between gap-3">
+              <span>
+                Found {unsyncedLocalTasksCount} local-only browser task
+                {unsyncedLocalTasksCount === 1 ? '' : 's'} for your account that have not been uploaded to the server database yet.
+              </span>
+              <button
+                type="button"
+                disabled={syncingLocalTasks}
+                onClick={async () => {
+                  setActionError('');
+                  setSyncingLocalTasks(true);
+                  try {
+                    await syncLocalTasksToServer();
+                  } catch (err) {
+                    setActionError(err?.message || 'Failed to sync local tasks to server.');
+                  } finally {
+                    setSyncingLocalTasks(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#E44332] hover:bg-[#c83728] text-white font-bold transition disabled:opacity-60"
+              >
+                {syncingLocalTasks ? 'Syncing...' : 'Sync Local Tasks to Server'}
               </button>
             </div>
           )}

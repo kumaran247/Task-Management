@@ -20,6 +20,24 @@ const ensureValidTaskId = (id, res) => {
   return true;
 };
 
+const getActorUid = (req) => String(req.user?.uid || req.user?.userId || '').trim();
+
+const buildUserOwnershipMatch = (req) => {
+  const uid = getActorUid(req);
+  if (mongoose.Types.ObjectId.isValid(uid)) {
+    return { $in: [uid, new mongoose.Types.ObjectId(uid)] };
+  }
+  return uid;
+};
+
+const buildStorageUserId = (req) => {
+  const uid = getActorUid(req);
+  if (mongoose.Types.ObjectId.isValid(uid)) {
+    return new mongoose.Types.ObjectId(uid);
+  }
+  return uid;
+};
+
 const handleTaskError = (error, res) => {
   if (error?.name === 'ValidationError' || error?.name === 'CastError') {
     const firstMsg = error?.errors ? Object.values(error.errors)[0]?.message : error?.message;
@@ -35,23 +53,40 @@ const handleTaskError = (error, res) => {
 const getAllTasks = async (req, res) => {
   try {
     if (!ensureDbConnected(res)) return;
-    const { status, priority, project, tag, search } = req.query;
-    const filter = { userId: req.user.userId };
+    const { status, priority, project, tag, search, workspaceId } = req.query;
+    const actorUid = getActorUid(req);
+    const defaultPersonalId = `personal_${actorUid}`;
+    const andClauses = [{ userId: buildUserOwnershipMatch(req) }];
 
-    if (status && status !== 'All') filter.status = status;
-    if (priority && priority !== 'All') filter.priority = priority;
-    if (project && project !== 'All') filter.project = project;
-    if (tag && tag !== 'All') filter.tags = tag;
-
-    if (search) {
-      filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { project: { $regex: search, $options: 'i' } },
-        { tags: { $in: [new RegExp(search, 'i')] } }
-      ];
+    if (workspaceId && workspaceId !== defaultPersonalId) {
+      andClauses.push({ workspaceId: String(workspaceId).trim() });
+    } else {
+      andClauses.push({
+        $or: [
+          { workspaceId: '' },
+          { workspaceId: { $exists: false } },
+          { workspaceId: defaultPersonalId },
+        ],
+      });
     }
 
+    if (status && status !== 'All') andClauses.push({ status });
+    if (priority && priority !== 'All') andClauses.push({ priority });
+    if (project && project !== 'All') andClauses.push({ project });
+    if (tag && tag !== 'All') andClauses.push({ tags: tag });
+
+    if (search) {
+      andClauses.push({
+        $or: [
+          { title: { $regex: search, $options: 'i' } },
+          { description: { $regex: search, $options: 'i' } },
+          { project: { $regex: search, $options: 'i' } },
+          { tags: { $in: [new RegExp(search, 'i')] } },
+        ],
+      });
+    }
+
+    const filter = andClauses.length === 1 ? andClauses[0] : { $and: andClauses };
     const tasks = await Task.find(filter).sort({ createdAt: -1 });
     res.json(tasks);
   } catch (error) {
@@ -63,7 +98,7 @@ const getAllTasks = async (req, res) => {
 const getTaskById = async (req, res) => {
   try {
     if (!ensureDbConnected(res) || !ensureValidTaskId(req.params.id, res)) return;
-    const task = await Task.findOne({ _id: req.params.id, userId: req.user.userId });
+    const task = await Task.findOne({ _id: req.params.id, userId: buildUserOwnershipMatch(req) });
 
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
@@ -79,15 +114,22 @@ const getTaskById = async (req, res) => {
 const createTask = async (req, res) => {
   try {
     if (!ensureDbConnected(res)) return;
-    const { title, description, priority, dueDate, project, tags, estimatedTime, status } = req.body;
+    const { title, description, priority, dueDate, project, tags, estimatedTime, status, workspaceId } = req.body;
 
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Task title is required.' });
     }
 
+    const actorUid = getActorUid(req);
+    const defaultPersonalId = `personal_${actorUid}`;
+    const cleanWorkspaceId = typeof workspaceId === 'string' && workspaceId.trim()
+      ? workspaceId.trim()
+      : defaultPersonalId;
+
+    const isCompleted = (status || 'Pending') === 'Completed';
     const initialActivities = [{
-      text: 'Task created',
+      text: isCompleted ? 'Task created as Completed' : 'Task created',
       createdAt: new Date()
     }];
 
@@ -102,7 +144,8 @@ const createTask = async (req, res) => {
       estimatedTime: estimatedTime || '',
       comments: [],
       activities: initialActivities,
-      userId: req.user.userId
+      userId: buildStorageUserId(req),
+      workspaceId: cleanWorkspaceId,
     });
 
     res.status(201).json(task);
@@ -115,7 +158,8 @@ const createTask = async (req, res) => {
 const updateTask = async (req, res) => {
   try {
     if (!ensureDbConnected(res) || !ensureValidTaskId(req.params.id, res)) return;
-    const existingTask = await Task.findOne({ _id: req.params.id, userId: req.user.userId });
+    const ownerMatch = buildUserOwnershipMatch(req);
+    const existingTask = await Task.findOne({ _id: req.params.id, userId: ownerMatch });
     if (!existingTask) {
       return res.status(404).json({ message: 'Task not found' });
     }
@@ -137,7 +181,7 @@ const updateTask = async (req, res) => {
     }
 
     const task = await Task.findOneAndUpdate(
-      { _id: req.params.id, userId: req.user.userId },
+      { _id: req.params.id, userId: ownerMatch },
       {
         title: title !== undefined ? title : existingTask.title,
         description: description !== undefined ? description : existingTask.description,
@@ -171,7 +215,7 @@ const addComment = async (req, res) => {
     const commentAuthor = user || (req.user?.email ? req.user.email.split('@')[0] : 'User');
 
     const task = await Task.findOneAndUpdate(
-      { _id: req.params.id, userId: req.user.userId },
+      { _id: req.params.id, userId: buildUserOwnershipMatch(req) },
       {
         $push: {
           comments: { user: commentAuthor, text: cleanText, createdAt: new Date() },
@@ -195,7 +239,7 @@ const addComment = async (req, res) => {
 const deleteTask = async (req, res) => {
   try {
     if (!ensureDbConnected(res) || !ensureValidTaskId(req.params.id, res)) return;
-    const task = await Task.findOneAndDelete({ _id: req.params.id, userId: req.user.userId });
+    const task = await Task.findOneAndDelete({ _id: req.params.id, userId: buildUserOwnershipMatch(req) });
 
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });

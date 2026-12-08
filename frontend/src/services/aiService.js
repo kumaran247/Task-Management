@@ -1,12 +1,5 @@
 import axios from 'axios';
-import { auth, isFirebaseConfigured } from '../config/firebase';
-
-const isLocalHost =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-const API_BASE =
-  import.meta.env.VITE_API_URL?.trim() || (isLocalHost ? 'http://localhost:5000/api' : '');
+import { getApiBaseUrl, resolveAuthToken } from './api';
 
 export class AIServiceError extends Error {
   constructor(code, message, status = 0) {
@@ -25,19 +18,9 @@ const getLocalDateKey = () => {
   return `${y}-${m}-${d}`;
 };
 
-const resolveAuthToken = async () => {
-  if (isFirebaseConfigured && auth?.currentUser) {
-    return auth.currentUser.getIdToken();
-  }
-  const storedToken = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
-  if (!storedToken || storedToken.startsWith('taskflow-demo-jwt-')) {
-    return null;
-  }
-  return storedToken;
-};
-
 const postAI = async (endpoint, payload) => {
-  if (!API_BASE) {
+  const apiBase = getApiBaseUrl();
+  if (!apiBase) {
     throw new AIServiceError(
       'API_UNAVAILABLE',
       'TaskFlow AI requires the backend server URL (VITE_API_URL) when hosted remotely.',
@@ -55,12 +38,12 @@ const postAI = async (endpoint, payload) => {
   }
 
   try {
-    const response = await axios.post(`${API_BASE}/ai/${endpoint}`, payload, {
+    const response = await axios.post(`${apiBase}/ai/${endpoint}`, payload, {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      timeout: 30_000,
+      timeout: 35_000,
     });
     return response.data;
   } catch (err) {

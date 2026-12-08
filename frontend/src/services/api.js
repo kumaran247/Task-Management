@@ -1,34 +1,77 @@
 import axios from 'axios';
+import { auth, isFirebaseConfigured } from '../config/firebase';
 
 const isLocalHost =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-const API_URL =
-  import.meta.env.VITE_API_URL?.trim() || (isLocalHost ? 'http://localhost:5000/api' : '');
+const normalizeApiBase = (rawUrl) => {
+  if (typeof rawUrl !== 'string') return '';
+  return rawUrl.trim().replace(/\/+$/, '');
+};
+
+export const getApiBaseUrl = () => {
+  const configured = normalizeApiBase(import.meta.env.VITE_API_URL);
+  if (configured) return configured;
+  return isLocalHost ? 'http://localhost:5000/api' : '';
+};
+
+export const isApiConfigured = () => Boolean(getApiBaseUrl());
+
+export const resolveAuthToken = async () => {
+  if (isFirebaseConfigured && auth?.currentUser) {
+    try {
+      return await auth.currentUser.getIdToken();
+    } catch {
+      // Fallback to stored token if getIdToken temporarily fails
+    }
+  }
+  const storedToken =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+  if (!storedToken || storedToken.startsWith('taskflow-demo-jwt-')) {
+    return null;
+  }
+  return storedToken;
+};
 
 const api = axios.create({
-  baseURL: API_URL,
+  baseURL: getApiBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 1200,
+  timeout: 15000,
 });
 
-// Add token to requests, or fail fast when running without a backend API (e.g. GitHub Pages)
-api.interceptors.request.use((config) => {
-  if (!API_URL) {
-    const offlineError = new Error('No backend API URL configured for static hosting.');
+// Dynamically attach fresh auth token or fail explicitly when production API URL is missing
+api.interceptors.request.use(async (config) => {
+  const currentBase = getApiBaseUrl();
+  if (!currentBase) {
+    const offlineError = new Error(
+      'Production backend API URL (VITE_API_URL) is not configured.'
+    );
     offlineError.isOfflineMode = true;
     return Promise.reject(offlineError);
   }
+  config.baseURL = currentBase;
 
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const isPublicEndpoint =
+    config.url === '/health' ||
+    config.url === '/auth/login' ||
+    config.url === '/auth/register' ||
+    config.url === '/auth/google';
+
+  if (!isPublicEndpoint) {
+    const token = await resolveAuthToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
+
+export const healthAPI = {
+  check: () => api.get('/health'),
+};
 
 export const authAPI = {
   register: (data) => api.post('/auth/register', data),

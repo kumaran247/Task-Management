@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import { auth, isFirebaseConfigured } from '../config/firebase';
-import { taskAPI, workspaceAPI } from '../services/api';
+import { isApiConfigured, taskAPI, workspaceAPI } from '../services/api';
 import { getUserIdentityKey, readUserTasks, writeUserTasks } from '../utils/taskStorage';
 import {
   acceptInvitation,
@@ -259,6 +259,9 @@ const isPersonalWorkspaceDeleted = (userKey) => {
   }
 };
 
+const extractApiError = (err, fallback) =>
+  err?.response?.data?.message || err?.message || fallback;
+
 export const WorkspaceProvider = ({ children }) => {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const userKey = getUserIdentityKey(user);
@@ -269,6 +272,18 @@ export const WorkspaceProvider = ({ children }) => {
       auth?.currentUser?.uid &&
       auth.currentUser.uid === user.uid
   );
+
+  const isDemoSession = (() => {
+    if (isFirebaseSession) return false;
+    try {
+      const tok = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+      return Boolean(tok && tok.startsWith('taskflow-demo-jwt-'));
+    } catch {
+      return false;
+    }
+  })();
+
+  const isServerAccount = Boolean(isAuthenticated && userKey && !isDemoSession);
 
   const [workspaces, setWorkspaces] = useState([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(null);
@@ -284,6 +299,7 @@ export const WorkspaceProvider = ({ children }) => {
   const [tasksLoading, setTasksLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState('');
   const [migrationStatus, setMigrationStatus] = useState(null);
+  const [firestoreFallback, setFirestoreFallback] = useState(false);
 
   const activeUserKeyRef = useRef(userKey);
   activeUserKeyRef.current = userKey;
@@ -390,7 +406,15 @@ export const WorkspaceProvider = ({ children }) => {
 
   const syncBackendWorkspaces = useCallback(async () => {
     const uid = activeUserKeyRef.current;
-    if (!uid) return;
+    if (!uid || isDemoSession) return;
+    if (!isApiConfigured()) {
+      if (!isFirebaseSession || firestoreUnavailableRef.current) {
+        setWorkspaceError(
+          'Production backend API URL (VITE_API_URL) is not configured. Shared workspaces and server tasks cannot sync.'
+        );
+      }
+      return;
+    }
     try {
       const res = await workspaceAPI.list();
       if (activeUserKeyRef.current !== uid) return;
@@ -409,10 +433,20 @@ export const WorkspaceProvider = ({ children }) => {
       if (currentWsId && invitationsByWorkspaceRef.current[currentWsId]) {
         setWorkspaceInvitations(invitationsByWorkspaceRef.current[currentWsId]);
       }
-    } catch {
-      // Backend unavailable / offline hosting: local & Firestore sources continue unaffected
+    } catch (err) {
+      if (
+        activeUserKeyRef.current === uid &&
+        (!isFirebaseSession || firestoreUnavailableRef.current)
+      ) {
+        setWorkspaceError(
+          extractApiError(
+            err,
+            'Unable to reach the TaskFlow backend server to sync workspaces.'
+          )
+        );
+      }
     }
-  }, [recomputeWorkspacesAndInvitations]);
+  }, [recomputeWorkspacesAndInvitations, isDemoSession, isFirebaseSession]);
 
   // 1. Reset all workspace state immediately on logout or account switch, then initialize
   useEffect(() => {
@@ -426,6 +460,7 @@ export const WorkspaceProvider = ({ children }) => {
       backendPendingInvitesRef.current = [];
       invitationsByWorkspaceRef.current = {};
       firestoreUnavailableRef.current = false;
+      setFirestoreFallback(false);
       setWorkspaces([]);
       setActiveWorkspaceId(null);
       setDeactivatedWorkspaceIds([]);
@@ -453,6 +488,7 @@ export const WorkspaceProvider = ({ children }) => {
     backendPendingInvitesRef.current = [];
     invitationsByWorkspaceRef.current = {};
     firestoreUnavailableRef.current = false;
+    setFirestoreFallback(false);
     setWorkspaces([]);
     setMembers([]);
     setRawProjects([]);
@@ -494,9 +530,11 @@ export const WorkspaceProvider = ({ children }) => {
           (err) => {
             if (!isMounted) return;
             firestoreUnavailableRef.current = true;
+            setFirestoreFallback(true);
             console.warn('Workspaces listener fallback:', err);
             firestoreWorkspacesRef.current = [];
             recomputeWorkspacesAndInvitations();
+            syncBackendWorkspaces();
           }
         );
 
@@ -510,6 +548,7 @@ export const WorkspaceProvider = ({ children }) => {
             },
             (err) => {
               firestoreUnavailableRef.current = true;
+              setFirestoreFallback(true);
               console.warn('Invitations listener warning:', err);
             }
           );
@@ -535,7 +574,8 @@ export const WorkspaceProvider = ({ children }) => {
           } catch (err) {
             if (!isMounted) return;
             firestoreUnavailableRef.current = true;
-            console.warn('Firestore personal workspace init deferred (using local/backend fallback):', err);
+            setFirestoreFallback(true);
+            console.warn('Firestore personal workspace init deferred (switching to backend persistence):', err);
           }
         }
       }
@@ -613,7 +653,15 @@ export const WorkspaceProvider = ({ children }) => {
     const targetWorkspaceId = activeWorkspaceId;
     const targetUserKey = userKey;
 
-    if (isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly) {
+    const useFirestoreForWorkspace = Boolean(
+      isFirebaseSession &&
+        !firestoreFallback &&
+        !firestoreUnavailableRef.current &&
+        !activeWorkspace?.localOnly &&
+        !activeWorkspace?.backendOnly
+    );
+
+    if (useFirestoreForWorkspace) {
       let receivedSnapshot = false;
       const isPersonal = activeWorkspace?.type === 'personal';
 
@@ -641,12 +689,18 @@ export const WorkspaceProvider = ({ children }) => {
             return;
           }
           setTasks(nextTasks);
+          setWorkspaceError('');
           setTasksLoading(false);
         },
         (err) => {
           receivedSnapshot = true;
           clearTimeout(loadingFallbackTimer);
           if (activeWorkspaceIdRef.current !== targetWorkspaceId) return;
+          if (isFirestoreUnavailableError(err)) {
+            firestoreUnavailableRef.current = true;
+            setFirestoreFallback(true);
+            return;
+          }
           console.error('Workspace tasks sync error:', err);
           setWorkspaceError(err?.message || 'Unable to sync workspace tasks.');
           setTasksLoading(false);
@@ -726,6 +780,15 @@ export const WorkspaceProvider = ({ children }) => {
 
     if (activeWorkspace?.backendOnly) {
       const loadBackendWorkspaceData = async () => {
+        if (!isApiConfigured()) {
+          if (!cancelled) {
+            setWorkspaceError(
+              'Production backend API URL (VITE_API_URL) is not configured. Unable to load workspace tasks.'
+            );
+            setTasksLoading(false);
+          }
+          return;
+        }
         try {
           const res = await workspaceAPI.getData(targetWorkspaceId);
           if (
@@ -737,9 +800,18 @@ export const WorkspaceProvider = ({ children }) => {
           }
           setTasks(Array.isArray(res?.data?.tasks) ? res.data.tasks : []);
           setRawProjects(Array.isArray(res?.data?.projects) ? res.data.projects : []);
+          setWorkspaceError('');
           setTasksLoading(false);
-        } catch {
-          if (!cancelled) setTasksLoading(false);
+        } catch (err) {
+          if (!cancelled && activeWorkspaceIdRef.current === targetWorkspaceId) {
+            setWorkspaceError(
+              extractApiError(
+                err,
+                'Unable to load workspace tasks from the server. Check backend and database connectivity.'
+              )
+            );
+            setTasksLoading(false);
+          }
         }
       };
       loadBackendWorkspaceData();
@@ -761,25 +833,63 @@ export const WorkspaceProvider = ({ children }) => {
         if (Array.isArray(parsedProjects)) setRawProjects(parsedProjects);
       }
     } catch {}
-    setTasks(readLocalWorkspaceTasks(user, targetUserKey, targetWorkspaceId, activeWorkspace));
-    setTasksLoading(false);
 
+    const cachedTasks = readLocalWorkspaceTasks(user, targetUserKey, targetWorkspaceId, activeWorkspace);
     const isDefaultPersonal = targetWorkspaceId === getPersonalWorkspaceId(targetUserKey);
-    const loadLocalPersonalTasks = async () => {
-      if (!isDefaultPersonal) return;
+
+    if (isDemoSession) {
+      setTasks(cachedTasks);
+      setTasksLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (cachedTasks.length > 0) {
+      setTasks(cachedTasks);
+    }
+
+    const loadPersonalBackendTasks = async () => {
+      if (!isDefaultPersonal) {
+        setTasksLoading(false);
+        return;
+      }
+      if (!isApiConfigured()) {
+        setWorkspaceError(
+          'Production backend API URL (VITE_API_URL) is not configured. Tasks cannot sync with the server.'
+        );
+        setTasksLoading(false);
+        return;
+      }
       try {
-        const res = await taskAPI.getAll();
-        if (cancelled || activeUserKeyRef.current !== targetUserKey) return;
-        if (res?.data && Array.isArray(res.data)) {
+        const res = await taskAPI.getAll({ workspaceId: targetWorkspaceId });
+        if (
+          cancelled ||
+          activeUserKeyRef.current !== targetUserKey ||
+          activeWorkspaceIdRef.current !== targetWorkspaceId
+        ) {
+          return;
+        }
+        if (Array.isArray(res?.data)) {
           setTasks(res.data);
+          setWorkspaceError('');
           writeLocalWorkspaceTasks(user, targetUserKey, targetWorkspaceId, res.data, activeWorkspace);
         }
-      } catch {
-        // Offline / static hosting already loaded localStorage tasks synchronously above
+        setTasksLoading(false);
+      } catch (err) {
+        if (!cancelled && activeWorkspaceIdRef.current === targetWorkspaceId) {
+          setWorkspaceError(
+            extractApiError(
+              err,
+              'Unable to load tasks from the server. Check backend connectivity and database status.'
+            )
+          );
+          setTasksLoading(false);
+        }
       }
     };
 
-    loadLocalPersonalTasks();
+    loadPersonalBackendTasks();
     return () => {
       cancelled = true;
       if (pollDataId) clearInterval(pollDataId);
@@ -789,6 +899,8 @@ export const WorkspaceProvider = ({ children }) => {
     userKey,
     activeWorkspaceId,
     isFirebaseSession,
+    isDemoSession,
+    firestoreFallback,
     activeWorkspace?.localOnly,
     activeWorkspace?.backendOnly,
     activeWorkspace?.type,
@@ -908,12 +1020,32 @@ export const WorkspaceProvider = ({ children }) => {
       const nowIso = new Date().toISOString();
       let createdWs = null;
 
-      if (isFirebaseSession && !firestoreUnavailableRef.current) {
+      if (isFirebaseSession && !firestoreFallback && !firestoreUnavailableRef.current) {
         try {
           createdWs = await createPersonalWorkspace({ name: cleanName, description: cleanDesc }, user);
         } catch (err) {
           if (!isFirestoreUnavailableError(err)) throw err;
           firestoreUnavailableRef.current = true;
+          setFirestoreFallback(true);
+        }
+      }
+
+      if (!createdWs && isServerAccount) {
+        if (!isApiConfigured()) {
+          throw new Error(
+            'Production backend API URL (VITE_API_URL) is not configured. Unable to create workspace.'
+          );
+        }
+        const res = await workspaceAPI.create({
+          name: cleanName,
+          description: cleanDesc || 'Private personal workspace.',
+          type: 'personal',
+        });
+        if (res?.data?.workspace?.id) {
+          await syncBackendWorkspaces();
+          if (activeKey) localStorage.setItem(activeKey, res.data.workspace.id);
+          setActiveWorkspaceId(res.data.workspace.id);
+          return { id: res.data.workspace.id, inviteWarnings: [] };
         }
       }
 
@@ -932,7 +1064,7 @@ export const WorkspaceProvider = ({ children }) => {
         };
       }
 
-      if (createdWs.localOnly || !isFirebaseSession || firestoreUnavailableRef.current) {
+      if (createdWs.localOnly) {
         const nextLocal = [...readLocalWorkspaces(userKey), createdWs];
         writeLocalWorkspaces(userKey, nextLocal);
       }
@@ -964,7 +1096,7 @@ export const WorkspaceProvider = ({ children }) => {
       throw new Error(`Maximum of ${MAX_SHARED_MEMBERS} members allowed per shared workspace.`);
     }
 
-    if (isFirebaseSession && !firestoreUnavailableRef.current) {
+    if (isFirebaseSession && !firestoreFallback && !firestoreUnavailableRef.current) {
       try {
         const newId = await createSharedWorkspace({ name: cleanName, description: cleanDesc }, user);
         if (activeKey) localStorage.setItem(activeKey, newId);
@@ -992,6 +1124,7 @@ export const WorkspaceProvider = ({ children }) => {
       } catch (err) {
         if (!isFirestoreUnavailableError(err)) throw err;
         firestoreUnavailableRef.current = true;
+        setFirestoreFallback(true);
       }
     }
 
@@ -999,7 +1132,12 @@ export const WorkspaceProvider = ({ children }) => {
     const creatorName = user?.displayName || user?.name || (creatorEmail ? creatorEmail.split('@')[0] : 'Workspace Admin');
 
     // Sync via Express Backend API so invited accounts across browser profiles/devices receive invitations
-    try {
+    if (isServerAccount) {
+      if (!isApiConfigured()) {
+        throw new Error(
+          'Production backend API URL (VITE_API_URL) is not configured. Shared workspaces require backend connectivity.'
+        );
+      }
       const res = await workspaceAPI.create({
         name: cleanName,
         description: cleanDesc,
@@ -1014,8 +1152,7 @@ export const WorkspaceProvider = ({ children }) => {
         setActiveWorkspaceId(res.data.workspace.id);
         return { id: res.data.workspace.id, inviteWarnings: [] };
       }
-    } catch {
-      // Fallback to shared browser registry when backend is unreachable
+      throw new Error('Failed to create shared workspace on the server.');
     }
 
     // Shared browser registry fallback: creator starts as Admin; added emails receive Pending Invitations (NOT instant members)
@@ -1157,7 +1294,10 @@ export const WorkspaceProvider = ({ children }) => {
     }
 
     if (isPersonal) {
-      if (isFirebaseSession && !target?.localOnly) {
+      if (target?.backendOnly) {
+        await workspaceAPI.remove(workspaceId);
+        await syncBackendWorkspaces();
+      } else if (isFirebaseSession && !firestoreFallback && !firestoreUnavailableRef.current && !target?.localOnly) {
         await clearPersonalWorkspaceContents(workspaceId);
       }
       try {
@@ -1790,9 +1930,17 @@ export const WorkspaceProvider = ({ children }) => {
   };
 
   // Workspace-isolated Task CRUD
+  const isFirestoreActiveForCurrent = Boolean(
+    isFirebaseSession &&
+      !firestoreFallback &&
+      !firestoreUnavailableRef.current &&
+      !activeWorkspace?.localOnly &&
+      !activeWorkspace?.backendOnly
+  );
+
   const createTask = async (taskData) => {
     if (!activeWorkspaceId) return null;
-    if (isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly) {
+    if (isFirestoreActiveForCurrent) {
       return createWorkspaceTask(activeWorkspaceId, taskData, user);
     }
 
@@ -1805,16 +1953,32 @@ export const WorkspaceProvider = ({ children }) => {
       return newTask;
     }
 
-    let created = null;
-    if (activeWorkspaceId === getPersonalWorkspaceId(userKey)) {
-      try {
-        const res = await taskAPI.create(taskData);
-        if (res?.data) created = res.data;
-      } catch {}
+    if (isServerAccount) {
+      if (!isApiConfigured()) {
+        throw new Error(
+          'Production backend API URL (VITE_API_URL) is not configured. Tasks cannot be saved to the server.'
+        );
+      }
+      const res = await taskAPI.create({
+        ...taskData,
+        workspaceId: activeWorkspaceId,
+      });
+      const created = res?.data;
+      if (!created) {
+        throw new Error('Server did not return created task.');
+      }
+      setTasks((prev) => {
+        const updated = [created, ...prev.filter((t) => t._id !== created._id)];
+        writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+        return updated;
+      });
+      setWorkspaceError('');
+      return created;
     }
+
     const nowIso = new Date().toISOString();
     const isCompleted = (taskData.status || 'Pending') === 'Completed';
-    const newTask = created || {
+    const newTask = {
       _id: 'task-' + Date.now(),
       ...taskData,
       workspaceId: activeWorkspaceId,
@@ -1836,7 +2000,7 @@ export const WorkspaceProvider = ({ children }) => {
 
   const addMultipleTasks = async (tasksArray) => {
     if (!activeWorkspaceId) return;
-    if (isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly) {
+    if (isFirestoreActiveForCurrent) {
       for (const taskData of tasksArray) {
         await createWorkspaceTask(activeWorkspaceId, taskData, user);
       }
@@ -1846,10 +2010,8 @@ export const WorkspaceProvider = ({ children }) => {
     if (activeWorkspace?.backendOnly) {
       const addedBackend = [];
       for (const t of tasksArray) {
-        try {
-          const res = await workspaceAPI.createTask(activeWorkspaceId, t);
-          if (res?.data) addedBackend.push(res.data);
-        } catch {}
+        const res = await workspaceAPI.createTask(activeWorkspaceId, t);
+        if (res?.data) addedBackend.push(res.data);
       }
       if (addedBackend.length > 0) {
         setTasks((prev) => [...addedBackend, ...prev]);
@@ -1857,29 +2019,45 @@ export const WorkspaceProvider = ({ children }) => {
       return;
     }
 
+    if (isServerAccount) {
+      if (!isApiConfigured()) {
+        throw new Error(
+          'Production backend API URL (VITE_API_URL) is not configured. Tasks cannot be saved.'
+        );
+      }
+      const createdList = [];
+      for (const t of tasksArray) {
+        const res = await taskAPI.create({
+          ...t,
+          workspaceId: activeWorkspaceId,
+        });
+        if (res?.data) createdList.push(res.data);
+      }
+      if (createdList.length > 0) {
+        setTasks((prev) => {
+          const updated = [...createdList, ...prev];
+          writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+          return updated;
+        });
+      }
+      setWorkspaceError('');
+      return;
+    }
+
     const added = [];
     for (let i = 0; i < tasksArray.length; i++) {
       const t = tasksArray[i];
-      let synced = null;
-      if (activeWorkspaceId === getPersonalWorkspaceId(userKey)) {
-        try {
-          const res = await taskAPI.create(t);
-          if (res?.data) synced = res.data;
-        } catch {}
-      }
       const nowIso = new Date().toISOString();
       const isCompleted = (t.status || 'Pending') === 'Completed';
-      added.push(
-        synced || {
-          _id: 'task-ai-' + Date.now() + '-' + i,
-          ...t,
-          workspaceId: activeWorkspaceId,
-          createdBy: userKey,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-          completedAt: isCompleted ? nowIso : null,
-        }
-      );
+      added.push({
+        _id: 'task-ai-' + Date.now() + '-' + i,
+        ...t,
+        workspaceId: activeWorkspaceId,
+        createdBy: userKey,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        completedAt: isCompleted ? nowIso : null,
+      });
     }
     setTasks((prev) => {
       const updated = [...added, ...prev];
@@ -1890,7 +2068,7 @@ export const WorkspaceProvider = ({ children }) => {
 
   const updateTask = async (taskId, updates, previousTask = null) => {
     if (!activeWorkspaceId) return;
-    if (isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly) {
+    if (isFirestoreActiveForCurrent) {
       await updateWorkspaceTask(activeWorkspaceId, taskId, updates, user, previousTask);
       return;
     }
@@ -1903,18 +2081,27 @@ export const WorkspaceProvider = ({ children }) => {
       return;
     }
 
-    let updatedRemote = null;
-    if (activeWorkspaceId === getPersonalWorkspaceId(userKey)) {
-      try {
-        const res = await taskAPI.update(taskId, updates);
-        if (res?.data) updatedRemote = res.data;
-      } catch {}
+    if (isServerAccount) {
+      if (!isApiConfigured()) {
+        throw new Error('Production backend API URL (VITE_API_URL) is not configured.');
+      }
+      const res = await taskAPI.update(taskId, updates);
+      const updatedRemote = res?.data;
+      if (updatedRemote) {
+        setTasks((prev) => {
+          const updated = prev.map((t) => (t._id === taskId ? updatedRemote : t));
+          writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+          return updated;
+        });
+      }
+      setWorkspaceError('');
+      return;
     }
+
     setTasks((prev) => {
       const nowIso = new Date().toISOString();
       const updated = prev.map((t) => {
         if (t._id !== taskId) return t;
-        if (updatedRemote) return updatedRemote;
         const nextActivities = Array.isArray(updates.activities)
           ? updates.activities
           : [...(t.activities || [])];
@@ -1945,7 +2132,7 @@ export const WorkspaceProvider = ({ children }) => {
 
   const addTaskComment = async (taskId, task, commentText) => {
     if (!activeWorkspaceId) return;
-    if (isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly) {
+    if (isFirestoreActiveForCurrent) {
       await addWorkspaceTaskComment(activeWorkspaceId, taskId, task, commentText, user);
       return;
     }
@@ -1963,50 +2150,51 @@ export const WorkspaceProvider = ({ children }) => {
       return;
     }
 
-    let updatedRemote = null;
-    if (activeWorkspaceId === getPersonalWorkspaceId(userKey)) {
-      try {
-        const res = await taskAPI.addComment(taskId, { text: commentText.trim(), user: author });
-        if (res?.data) updatedRemote = res.data;
-      } catch {}
+    if (isServerAccount) {
+      if (!isApiConfigured()) {
+        throw new Error('Production backend API URL (VITE_API_URL) is not configured.');
+      }
+      const res = await taskAPI.addComment(taskId, { text: commentText.trim(), user: author });
+      const updatedRemote = res?.data;
+      if (updatedRemote) {
+        setTasks((prev) => {
+          const updated = prev.map((t) => (t._id === taskId ? updatedRemote : t));
+          writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+          return updated;
+        });
+      }
+      setWorkspaceError('');
+      return;
     }
 
-    if (updatedRemote) {
-      setTasks((prev) => {
-        const updated = prev.map((t) => (t._id === taskId ? updatedRemote : t));
-        writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
-        return updated;
-      });
-    } else {
-      const newComment = {
-        user: author,
-        userId: userKey,
-        userEmail: (user?.email || '').toLowerCase(),
-        text: commentText.trim(),
-        createdAt: new Date().toISOString(),
-      };
-      const nextTask = {
-        ...task,
-        comments: [...(task?.comments || []), newComment],
-        activities: [
-          ...(task?.activities || []),
-          {
-            text: `${author} commented: "${commentText.trim().substring(0, 30)}${commentText.trim().length > 30 ? '...' : ''}"`,
-            createdAt: new Date().toISOString(),
-          },
-        ],
-      };
-      setTasks((prev) => {
-        const updated = prev.map((t) => (t._id === taskId ? nextTask : t));
-        writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
-        return updated;
-      });
-    }
+    const newComment = {
+      user: author,
+      userId: userKey,
+      userEmail: (user?.email || '').toLowerCase(),
+      text: commentText.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    const nextTask = {
+      ...task,
+      comments: [...(task?.comments || []), newComment],
+      activities: [
+        ...(task?.activities || []),
+        {
+          text: `${author} commented: "${commentText.trim().substring(0, 30)}${commentText.trim().length > 30 ? '...' : ''}"`,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+    setTasks((prev) => {
+      const updated = prev.map((t) => (t._id === taskId ? nextTask : t));
+      writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+      return updated;
+    });
   };
 
   const deleteTask = async (taskId) => {
     if (!activeWorkspaceId) return;
-    if (isFirebaseSession && !activeWorkspace?.localOnly && !activeWorkspace?.backendOnly) {
+    if (isFirestoreActiveForCurrent) {
       await deleteWorkspaceTask(activeWorkspaceId, taskId);
       return;
     }
@@ -2017,16 +2205,84 @@ export const WorkspaceProvider = ({ children }) => {
       return;
     }
 
-    if (activeWorkspaceId === getPersonalWorkspaceId(userKey)) {
-      try {
-        await taskAPI.delete(taskId);
-      } catch {}
+    if (isServerAccount) {
+      if (!isApiConfigured()) {
+        throw new Error('Production backend API URL (VITE_API_URL) is not configured.');
+      }
+      await taskAPI.delete(taskId);
+      setTasks((prev) => {
+        const updated = prev.filter((t) => t._id !== taskId);
+        writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+        return updated;
+      });
+      setWorkspaceError('');
+      return;
     }
+
     setTasks((prev) => {
       const updated = prev.filter((t) => t._id !== taskId);
       writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
       return updated;
     });
+  };
+
+  // Explicit per-UID migration helper for older localOnly browser tasks when server sync is active
+  const unsyncedLocalTasks = useMemo(() => {
+    if (!isServerAccount || !isApiConfigured() || !userKey) return [];
+    const defaultPersonalId = getPersonalWorkspaceId(userKey);
+    if (activeWorkspaceId !== defaultPersonalId) return [];
+    try {
+      const migratedMarker = localStorage.getItem(`taskflow_backend_migrated_${userKey}`);
+      if (migratedMarker === 'done') return [];
+      const localList = readUserTasks(user);
+      if (!Array.isArray(localList) || localList.length === 0) return [];
+      const serverSignatures = new Set(
+        tasks.map((t) => `${String(t._id || '')}::${String(t.title || '').trim().toLowerCase()}`)
+      );
+      const serverTitles = new Set(tasks.map((t) => String(t.title || '').trim().toLowerCase()));
+      return localList.filter(
+        (lt) =>
+          lt &&
+          lt.title &&
+          !String(lt._id || '').match(/^[a-f\d]{24}$/i) &&
+          !serverSignatures.has(`${String(lt._id || '')}::${String(lt.title || '').trim().toLowerCase()}`) &&
+          !serverTitles.has(String(lt.title || '').trim().toLowerCase())
+      );
+    } catch {
+      return [];
+    }
+  }, [isServerAccount, userKey, activeWorkspaceId, user, tasks]);
+
+  const syncLocalTasksToServer = async () => {
+    if (!isServerAccount || !isApiConfigured() || unsyncedLocalTasks.length === 0) {
+      return 0;
+    }
+    const created = [];
+    for (const lt of unsyncedLocalTasks) {
+      const res = await taskAPI.create({
+        title: String(lt.title).trim(),
+        description: lt.description || '',
+        priority: lt.priority || 'Medium',
+        status: lt.status || 'Pending',
+        dueDate: lt.dueDate || null,
+        project: lt.project || 'General',
+        tags: Array.isArray(lt.tags) ? lt.tags : [],
+        estimatedTime: lt.estimatedTime || '',
+        workspaceId: getPersonalWorkspaceId(userKey),
+      });
+      if (res?.data) created.push(res.data);
+    }
+    try {
+      localStorage.setItem(`taskflow_backend_migrated_${userKey}`, 'done');
+    } catch {}
+    if (created.length > 0) {
+      setTasks((prev) => {
+        const updated = [...created, ...prev];
+        writeLocalWorkspaceTasks(user, userKey, activeWorkspaceId, updated, activeWorkspace);
+        return updated;
+      });
+    }
+    return created.length;
   };
 
   const value = {
@@ -2051,6 +2307,8 @@ export const WorkspaceProvider = ({ children }) => {
     workspaceError,
     clearWorkspaceError: () => setWorkspaceError(''),
     migrationStatus,
+    unsyncedLocalTasksCount: unsyncedLocalTasks.length,
+    syncLocalTasksToServer,
     isFirebaseSession,
     canManageWorkspace,
     canManageMembers,

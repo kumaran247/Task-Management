@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: taskflow-ai-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: FIREBASE_PROJECT_ID
+        value: task-management-8455c
+      - key: CORS_ORIGINS
+        value: https://kumaran247.github.io
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

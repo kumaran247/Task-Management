@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const UserProfile = require('../models/UserProfile');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
@@ -243,6 +244,25 @@ const getProfile = async (req, res) => {
       }
     }
 
+    if (mongoose.connection.readyState === 1) {
+      const extProfile = await UserProfile.findOne({ uid: actorUid }).lean();
+      if (extProfile) {
+        return res.json({
+          profile: {
+            name: extProfile.name || req.user?.name || (actorEmail ? actorEmail.split('@')[0] : 'User'),
+            displayName: extProfile.name || req.user?.name || (actorEmail ? actorEmail.split('@')[0] : 'User'),
+            email: extProfile.email || actorEmail,
+            photoURL: extProfile.photoURL || '',
+            createdAt: extProfile.createdAt || null,
+          },
+          preferences: sanitizePreferences({
+            ...DEFAULT_PREFERENCES,
+            ...(extProfile.preferences || {}),
+          }),
+        });
+      }
+    }
+
     return res.json({
       profile: {
         name: storedEntry.name || req.user?.name || (actorEmail ? actorEmail.split('@')[0] : 'User'),
@@ -315,6 +335,30 @@ const updateProfileDetails = async (req, res) => {
       }
     }
 
+    if (mongoose.connection.readyState === 1) {
+      const updatedProfile = await UserProfile.findOneAndUpdate(
+        { uid: actorUid },
+        {
+          $set: { email: actorEmail, name: cleanName, photoURL: cleanPhotoURL },
+          $setOnInsert: { uid: actorUid, preferences: DEFAULT_PREFERENCES },
+        },
+        { upsert: true, new: true }
+      ).lean();
+      return res.json({
+        profile: {
+          name: updatedProfile.name,
+          displayName: updatedProfile.name,
+          email: updatedProfile.email || actorEmail,
+          photoURL: updatedProfile.photoURL || '',
+          createdAt: updatedProfile.createdAt || null,
+        },
+        preferences: sanitizePreferences({
+          ...DEFAULT_PREFERENCES,
+          ...(updatedProfile.preferences || {}),
+        }),
+      });
+    }
+
     const store = readProfileStore();
     const existing = store[actorUid] || {};
     const nowIso = new Date().toISOString();
@@ -366,6 +410,22 @@ const updatePreferences = async (req, res) => {
       if (updated) {
         return res.json({ preferences: sanitizePreferences(updated.preferences || nextPrefs) });
       }
+    }
+
+    if (mongoose.connection.readyState === 1) {
+      const updatedProfile = await UserProfile.findOneAndUpdate(
+        { uid: actorUid },
+        {
+          $set: { preferences: nextPrefs },
+          $setOnInsert: {
+            uid: actorUid,
+            email: String(req.user?.email || '').trim().toLowerCase(),
+            name: req.user?.name || 'User',
+          },
+        },
+        { upsert: true, new: true }
+      ).lean();
+      return res.json({ preferences: sanitizePreferences(updatedProfile.preferences || nextPrefs) });
     }
 
     const store = readProfileStore();

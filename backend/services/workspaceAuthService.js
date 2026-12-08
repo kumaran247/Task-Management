@@ -1,16 +1,13 @@
 const mongoose = require('mongoose');
-const fs = require('fs');
-const path = require('path');
 const Task = require('../models/Task');
+const {
+  findWorkspaceById,
+  getWorkspaceData,
+} = require('./workspaceStorage');
 
-const WORKSPACE_STORE_PATH = path.join(__dirname, '..', 'data', 'workspacesStore.json');
-
-const loadBackendWorkspaceContext = (workspaceId, user, includeTasks) => {
+const loadBackendWorkspaceContext = async (workspaceId, user, includeTasks) => {
   try {
-    if (!fs.existsSync(WORKSPACE_STORE_PATH)) return null;
-    const raw = JSON.parse(fs.readFileSync(WORKSPACE_STORE_PATH, 'utf8') || '{}');
-    const workspaces = Array.isArray(raw.workspaces) ? raw.workspaces : [];
-    const ws = workspaces.find((w) => w.id === workspaceId);
+    const ws = await findWorkspaceById(workspaceId);
     if (!ws) return null;
 
     const uid = String(user.uid || user.userId || '').trim();
@@ -23,7 +20,9 @@ const loadBackendWorkspaceContext = (workspaceId, user, includeTasks) => {
     const isMember =
       ws.type === 'personal'
         ? isOwner
-        : isOwner || (Array.isArray(ws.memberIds) && ws.memberIds.includes(uid)) || Boolean(memberRecord);
+        : isOwner ||
+          (Array.isArray(ws.memberIds) && ws.memberIds.includes(uid)) ||
+          Boolean(memberRecord);
 
     if (!isMember || (memberRecord && memberRecord.status === 'deactivated')) {
       throw new WorkspaceAuthError(
@@ -33,16 +32,13 @@ const loadBackendWorkspaceContext = (workspaceId, user, includeTasks) => {
       );
     }
 
-    const rawTasks = includeTasks && raw.tasksByWorkspace && Array.isArray(raw.tasksByWorkspace[workspaceId])
-      ? raw.tasksByWorkspace[workspaceId]
-      : [];
+    const wsData = await getWorkspaceData(workspaceId);
+    const rawTasks = includeTasks && Array.isArray(wsData.tasks) ? wsData.tasks : [];
     const safeTasks = rawTasks
       .filter((t) => t && t.deleted !== true && t.isDeleted !== true && t.archived !== true)
       .map(sanitizeTaskForAI);
 
-    const rawProjects = raw.projectsByWorkspace && Array.isArray(raw.projectsByWorkspace[workspaceId])
-      ? raw.projectsByWorkspace[workspaceId]
-      : [];
+    const rawProjects = Array.isArray(wsData.projects) ? wsData.projects : [];
     const defaultProjects = ['General', 'Website Redesign', 'Mobile App', 'API Platform'];
     const hidden = new Set(rawProjects.filter((p) => p.hidden).map((p) => p.name));
     const custom = rawProjects.filter((p) => !p.hidden && p.name).map((p) => p.name);
@@ -202,7 +198,7 @@ const authorizeAndLoadWorkspaceContext = async (
     }
 
     const backendSharedCtx = !isOwnPersonal
-      ? loadBackendWorkspaceContext(cleanWorkspaceId, user, includeTasks)
+      ? await loadBackendWorkspaceContext(cleanWorkspaceId, user, includeTasks)
       : null;
     if (backendSharedCtx) {
       return backendSharedCtx;
@@ -215,16 +211,32 @@ const authorizeAndLoadWorkspaceContext = async (
         await firestoreFetch(`/workspaces/${encodeURIComponent(cleanWorkspaceId)}`, user.firebaseIdToken)
       );
     } catch (err) {
-      // If the user's own personal workspace is in localOnly fallback (not yet in Firestore),
-      // allow access strictly to personal_<verifiedUid> without ever allowing shared/other workspaces.
+      // If Firestore is unavailable/disabled for this personal workspace, check backend personal workspace/MongoDB Task collection first
       if (isOwnPersonal && err instanceof WorkspaceAuthError && err.code === 'WORKSPACE_FORBIDDEN') {
-        const safeFallbackTasks =
-          includeTasks && Array.isArray(fallbackTasks)
-            ? fallbackTasks
-                .slice(0, 150)
-                .filter((t) => t && t.deleted !== true && t.isDeleted !== true && t.archived !== true)
-                .map(sanitizeTaskForAI)
-            : [];
+        const backendPersonalCtx = await loadBackendWorkspaceContext(cleanWorkspaceId, user, includeTasks);
+        if (backendPersonalCtx) {
+          return backendPersonalCtx;
+        }
+
+        let tasks = [];
+        if (includeTasks) {
+          if (mongoose.connection.readyState === 1) {
+            const wsQuery = cleanWorkspaceId === expectedPersonalId
+              ? {
+                  userId: user.uid,
+                  $or: [{ workspaceId: '' }, { workspaceId: { $exists: false } }, { workspaceId: expectedPersonalId }],
+                }
+              : { userId: user.uid, workspaceId: cleanWorkspaceId };
+            const dbTasks = await Task.find(wsQuery).sort({ createdAt: -1 }).limit(300).lean();
+            tasks = dbTasks.map(sanitizeTaskForAI);
+          }
+          if (tasks.length === 0 && Array.isArray(fallbackTasks)) {
+            tasks = fallbackTasks
+              .slice(0, 150)
+              .filter((t) => t && t.deleted !== true && t.isDeleted !== true && t.archived !== true)
+              .map(sanitizeTaskForAI);
+          }
+        }
 
         return {
           workspace: {
@@ -233,7 +245,7 @@ const authorizeAndLoadWorkspaceContext = async (
             type: 'personal',
             role: 'owner',
           },
-          tasks: safeFallbackTasks,
+          tasks,
           projectNames: ['General', 'Website Redesign', 'Mobile App', 'API Platform'],
         };
       }
@@ -339,7 +351,7 @@ const authorizeAndLoadWorkspaceContext = async (
     cleanWorkspaceId.startsWith(`${expectedPersonalId}_`);
 
   if (!isOwnPersonal) {
-    const backendSharedCtx = loadBackendWorkspaceContext(cleanWorkspaceId, user, includeTasks);
+    const backendSharedCtx = await loadBackendWorkspaceContext(cleanWorkspaceId, user, includeTasks);
     if (backendSharedCtx) {
       return backendSharedCtx;
     }
@@ -356,7 +368,11 @@ const authorizeAndLoadWorkspaceContext = async (
       mongoose.connection.readyState === 1 &&
       (!cleanWorkspaceId || cleanWorkspaceId === expectedPersonalId)
     ) {
-      const dbTasks = await Task.find({ userId: user.userId }).sort({ createdAt: -1 }).limit(300).lean();
+      const uidStr = String(user.userId);
+      const userIdMatch = mongoose.Types.ObjectId.isValid(uidStr)
+        ? { $in: [uidStr, new mongoose.Types.ObjectId(uidStr)] }
+        : uidStr;
+      const dbTasks = await Task.find({ userId: userIdMatch }).sort({ createdAt: -1 }).limit(300).lean();
       tasks = dbTasks.map(sanitizeTaskForAI);
     }
     if (tasks.length === 0 && Array.isArray(fallbackTasks)) {

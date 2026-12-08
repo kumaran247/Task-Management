@@ -47,9 +47,15 @@ const taskSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now }
   }],
   userId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    type: mongoose.Schema.Types.Mixed,
+    required: true,
+    index: true
+  },
+  workspaceId: {
+    type: String,
+    default: '',
+    trim: true,
+    index: true
   }
 }, {
   timestamps: true

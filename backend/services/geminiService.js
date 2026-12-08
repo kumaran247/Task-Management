@@ -123,8 +123,17 @@ const mapGeminiError = (err) => {
   );
 };
 
-const callGemini = async ({ contents, systemInstruction, responseSchema, maxOutputTokens = 1600, temperature = 0.4 }) => {
-  const { ai, model } = createClient();
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const invokeGeminiOnce = async ({
+  ai,
+  model,
+  contents,
+  systemInstruction,
+  responseSchema,
+  maxOutputTokens,
+  temperature,
+}) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -161,10 +170,38 @@ const callGemini = async ({ contents, systemInstruction, responseSchema, maxOutp
 
     return { text, model };
   } catch (err) {
-    throw mapGeminiError(err);
+    throw err instanceof GeminiServiceError ? err : mapGeminiError(err);
   } finally {
     clearTimeout(timer);
   }
+};
+
+const callGemini = async ({ contents, systemInstruction, responseSchema, maxOutputTokens = 1600, temperature = 0.4 }) => {
+  const { ai, model } = createClient();
+  let lastError = null;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await invokeGeminiOnce({
+        ai,
+        model,
+        contents,
+        systemInstruction,
+        responseSchema,
+        maxOutputTokens,
+        temperature,
+      });
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0 && err?.code === 'AI_UPSTREAM_UNAVAILABLE') {
+        await sleep(900);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError;
 };
 
 const parseJsonResponse = (rawText) => {

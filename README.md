@@ -268,6 +268,7 @@ Task-Management/
    MONGODB_URI=mongodb://localhost:27017/taskflow
    JWT_SECRET=replace_with_strong_random_secret
    FIREBASE_PROJECT_ID=task-management-8455c
+   CORS_ORIGINS=https://kumaran247.github.io,http://localhost:5173,http://127.0.0.1:5173
    GEMINI_API_KEY=your_gemini_api_key
    GEMINI_MODEL=gemini-3.5-flash-lite
    ```
@@ -278,7 +279,7 @@ Task-Management/
    npm start     # node server.js
    ```
 
-3. **Frontend Setup (`http://localhost:3000`):**
+3. **Frontend Setup (`http://localhost:5173`):**
    Open a new terminal in `frontend/`:
    ```bash
    cd frontend
@@ -293,12 +294,12 @@ Task-Management/
    VITE_FIREBASE_STORAGE_BUCKET=your_bucket
    VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
    VITE_FIREBASE_APP_ID=your_app_id
-   # Optional when running Express outside default localhost:5000:
-   # VITE_API_URL=http://localhost:5000/api
+   # Required for remote production builds; defaults to http://localhost:5000/api on localhost:
+   # VITE_API_URL=https://your-backend-service.onrender.com/api
    ```
    Run the Vite dev server or production build:
    ```bash
-   npm run dev       # Vite dev server on http://localhost:3000 (per frontend/vite.config.js)
+   npm run dev       # Vite dev server on http://localhost:5173 (per frontend/vite.config.js)
    npm run build     # Production build -> frontend/dist/
    npm run preview   # Preview compiled frontend/dist bundle
    ```
@@ -308,6 +309,9 @@ Task-Management/
 ## 📡 API Documentation
 
 Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token or backend JWT).
+
+### ❤️ Health Check
+- `GET /api/health` — Returns service status, MongoDB connectivity state, AI configuration state, and uptime (no secrets)
 
 ### 🔑 Auth & Profile (`/api/auth`)
 - `POST /api/auth/register` — Register MongoDB user & issue JWT
@@ -357,9 +361,9 @@ Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token o
 
 - **Secret Protection:** `.env`, `backend/data/`, `node_modules/`, and `frontend/dist/` are excluded via [`.gitignore`](./.gitignore); only placeholder `.env.example` templates are tracked.
 - **Deployment Status:**
-  - **Frontend:** Root [`index.html`](./index.html) + `./assets/*` allows direct **GitHub Pages -> Deploy from a branch (`main` / `(root)`)** hosting, while [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) also supports **GitHub Actions** deployment from `frontend/dist`.
-  - **Backend:** Requires hosting `backend/` on a Node.js host (Render, Railway, Fly.io, or VPS) with `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY`, plus setting `VITE_API_URL` in frontend build secrets.
-  - **Cloud Firestore:** [`firestore.rules`](./firestore.rules) enforces strict authentication/membership/role rules and must be published once Cloud Firestore API is enabled in Firebase Console (`task-management-8455c`).
+  - **Frontend:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) requires repository secrets `VITE_API_URL` (pointing to your public HTTPS backend) and `VITE_FIREBASE_*` to build and deploy `frontend/dist` to GitHub Pages.
+  - **Backend:** Deploy [`render.yaml`](./render.yaml) (or `backend/` directly on Render/Railway/Fly.io) with `MONGODB_URI` (MongoDB Atlas), `JWT_SECRET`, `GEMINI_API_KEY`, `FIREBASE_PROJECT_ID`, and `CORS_ORIGINS=https://kumaran247.github.io`.
+  - **Cloud Firestore:** [`firestore.rules`](./firestore.rules) enforces strict authentication/membership/role rules if Firestore is enabled on `task-management-8455c`; otherwise all personal/shared workspaces, tasks, comments, and profiles persist permanently in MongoDB via the backend API.
 - **QA & Testing Summary:**
   - **Isolated MongoDB CRUD (`12/12` PASS):** User registration/login, profile & preference persistence, filtered queries, comments, cross-user `404` isolation, invalid `ObjectId`/`enum` `400` validation, and AI grounding.
   - **5-Account Multi-User Flow (`PASS`):** Verified registration, RBAC invitations, max `1 Admin / 10 Members` limits, deactivation/reactivation (`403`/`200`), Admin role transfer, assigned tasks, comments, `NotificationCenter` self-comment exclusion, deterministic analytics, component SSR rendering, and all 4 live Gemini AI endpoints.
