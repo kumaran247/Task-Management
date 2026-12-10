@@ -45,6 +45,34 @@ jobs:
             exit 1
           fi
 
+      - name: Validate Firebase configuration secrets
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          for var_name in \
+            VITE_FIREBASE_API_KEY \
+            VITE_FIREBASE_AUTH_DOMAIN \
+            VITE_FIREBASE_PROJECT_ID \
+            VITE_FIREBASE_STORAGE_BUCKET \
+            VITE_FIREBASE_MESSAGING_SENDER_ID \
+            VITE_FIREBASE_APP_ID; do
+            val="${!var_name:-}"
+            trimmed="$(printf '%s' "$val" | tr -d '[:space:]')"
+            if [ -z "$trimmed" ]; then
+              echo "::error::Missing required GitHub Repository Secret: $var_name"
+              exit 1
+            fi
+            if printf '%s' "$trimmed" | grep -qiE '(your_|placeholder)' || printf '%s' "$trimmed" | grep -qiE '^(undefined|null)$'; then
+              echo "::error::GitHub Repository Secret $var_name appears to contain a placeholder value."
+              exit 1
+            fi
+          done
+
       - name: Install frontend dependencies
         run: npm ci
 

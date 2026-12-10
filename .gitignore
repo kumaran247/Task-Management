@@ -16,6 +16,10 @@ build/
 out/
 coverage/
 .vite/
+/index.html
+/assets/index.js
+/assets/index.css
+/assets/favicon.svg
 
 .vscode/
 .idea/
