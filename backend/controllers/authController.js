@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const fs = require('fs');
 const path = require('path');
+const { verifyFirebaseIdToken, getJwtSecret } = require('../middleware/authMiddleware');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const PROFILE_STORE_PATH = path.join(DATA_DIR, 'userProfilesStore.json');
@@ -85,7 +86,7 @@ const register = async (req, res) => {
     // Generate token
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || 'taskflow_jwt_secret_key_2026',
+      getJwtSecret(),
       { expiresIn: '7d' }
     );
 
@@ -138,7 +139,7 @@ const login = async (req, res) => {
     // Generate token
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || 'taskflow_jwt_secret_key_2026',
+      getJwtSecret(),
       { expiresIn: '7d' }
     );
 
@@ -159,7 +160,7 @@ const login = async (req, res) => {
   }
 };
 
-// Google OAuth / Social Login
+// Google OAuth / Social Login (requires cryptographically verified Firebase ID token)
 const googleAuth = async (req, res) => {
   try {
     if (mongoose.connection.readyState !== 1) {
@@ -168,21 +169,41 @@ const googleAuth = async (req, res) => {
         message: 'Authentication database is currently unavailable.',
       });
     }
-    const { name, email } = req.body;
 
-    if (!email) {
-      return res.status(400).json({ message: 'Email is required for Google login' });
+    const authHeader = req.headers.authorization || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const bodyToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    const rawToken = bearerToken || bodyToken;
+
+    if (!rawToken) {
+      return res.status(401).json({
+        code: 'UNAUTHENTICATED',
+        message: 'Verified Google/Firebase ID token is required.',
+      });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    let verifiedUser;
+    try {
+      verifiedUser = await verifyFirebaseIdToken(rawToken);
+    } catch {
+      return res.status(401).json({
+        code: 'INVALID_TOKEN',
+        message: 'Google authentication token is invalid or expired.',
+      });
+    }
 
-    // Check if user exists, else create
+    const cleanEmail = String(verifiedUser?.email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      return res.status(400).json({ message: 'Verified token does not contain an email address.' });
+    }
+
+    // Check if user exists, else create using verified identity claims only
     let user = await User.findOne({ email: cleanEmail });
     if (!user) {
       const salt = await bcrypt.genSalt(10);
       const randomPassword = await bcrypt.hash(Math.random().toString(36), salt);
       user = await User.create({
-        name: name || cleanEmail.split('@')[0],
+        name: verifiedUser.name || cleanEmail.split('@')[0],
         email: cleanEmail,
         password: randomPassword,
       });
@@ -191,7 +212,7 @@ const googleAuth = async (req, res) => {
     // Generate token
     const token = jwt.sign(
       { userId: user._id, email: user.email },
-      process.env.JWT_SECRET || 'taskflow_jwt_secret_key_2026',
+      getJwtSecret(),
       { expiresIn: '7d' }
     );
 

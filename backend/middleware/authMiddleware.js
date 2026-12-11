@@ -74,8 +74,17 @@ const verifyFirebaseIdToken = async (token) => {
   };
 };
 
+const getJwtSecret = () => {
+  const secret = (process.env.JWT_SECRET || '').trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET environment variable must be configured in production.');
+  }
+  return 'taskflow_dev_local_jwt_secret_key';
+};
+
 const verifyLocalJwt = (token) => {
-  const decoded = jwt.verify(token, process.env.JWT_SECRET || 'taskflow_jwt_secret_key_2026', {
+  const decoded = jwt.verify(token, getJwtSecret(), {
     algorithms: ['HS256'],
   });
   const uid = decoded?.userId || decoded?.id || decoded?.sub;
@@ -127,5 +136,8 @@ const authMiddleware = async (req, res, next) => {
     });
   }
 };
+
+authMiddleware.verifyFirebaseIdToken = verifyFirebaseIdToken;
+authMiddleware.getJwtSecret = getJwtSecret;
 
 module.exports = authMiddleware;

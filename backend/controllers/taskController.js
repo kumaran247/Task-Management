@@ -76,14 +76,17 @@ const getAllTasks = async (req, res) => {
     if (tag && tag !== 'All') andClauses.push({ tags: tag });
 
     if (search) {
-      andClauses.push({
-        $or: [
-          { title: { $regex: search, $options: 'i' } },
-          { description: { $regex: search, $options: 'i' } },
-          { project: { $regex: search, $options: 'i' } },
-          { tags: { $in: [new RegExp(search, 'i')] } },
-        ],
-      });
+      const safeSearch = String(search).trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (safeSearch) {
+        andClauses.push({
+          $or: [
+            { title: { $regex: safeSearch, $options: 'i' } },
+            { description: { $regex: safeSearch, $options: 'i' } },
+            { project: { $regex: safeSearch, $options: 'i' } },
+            { tags: { $in: [new RegExp(safeSearch, 'i')] } },
+          ],
+        });
+      }
     }
 
     const filter = andClauses.length === 1 ? andClauses[0] : { $and: andClauses };

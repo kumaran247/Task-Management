@@ -11,10 +11,12 @@ const Login = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { login, loginWithGoogle, authError, clearAuthError } = useAuth();
+  const { login, loginWithGoogle, sendPasswordResetByEmail, authError, clearAuthError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTarget = location.state?.from?.pathname || '/dashboard';
@@ -30,6 +32,7 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     clearAuthError();
     setLoading(true);
 
@@ -149,6 +152,12 @@ const Login = () => {
             <div className="bg-rose-50 border border-rose-200 text-[#E44332] px-3.5 py-2.5 rounded-xl text-xs font-semibold mb-4 flex items-center space-x-2 animate-shake">
               <span>⚠️</span>
               <span className="flex-1">{displayError}</span>
+            </div>
+          )}
+          {notice && !displayError && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-3.5 py-2.5 rounded-xl text-xs font-semibold mb-4 flex items-center space-x-2">
+              <span>✅</span>
+              <span className="flex-1">{notice}</span>
             </div>
           )}
 
@@ -283,16 +292,27 @@ const Login = () => {
 
           {/* Bottom Card Navigation Links */}
           <div className="mt-6 pt-4 border-t border-stone-100 text-center text-xs text-slate-500 space-x-2">
-            <a
-              href="#cant-login"
-              onClick={(e) => {
-                e.preventDefault();
-                alert('Password reset instructions have been dispatched to your email.');
+            <button
+              type="button"
+              disabled={resetLoading || loading || googleLoading}
+              onClick={async () => {
+                setError('');
+                setNotice('');
+                clearAuthError();
+                setResetLoading(true);
+                try {
+                  await sendPasswordResetByEmail(formData.email);
+                  setNotice('If an account exists for that email in Firebase Auth, password reset instructions have been sent.');
+                } catch (err) {
+                  setError(err?.message || 'Unable to send password reset email.');
+                } finally {
+                  setResetLoading(false);
+                }
               }}
-              className="text-slate-500 hover:text-[#E44332] hover:underline"
+              className="text-slate-500 hover:text-[#E44332] hover:underline disabled:opacity-60"
             >
-              Can't log in?
-            </a>
+              {resetLoading ? 'Sending reset...' : "Can't log in?"}
+            </button>
             <span>•</span>
             <Link
               to="/register"

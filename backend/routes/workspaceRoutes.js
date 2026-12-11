@@ -692,6 +692,11 @@ router.delete(
     if (!ws || !isActiveWorkspaceAccess(ws, actor)) {
       return res.status(403).json({ message: 'No active access to this workspace.' });
     }
+    if (ws.type === 'shared' && !isWorkspaceAdmin(ws, actor)) {
+      return res
+        .status(403)
+        .json({ message: 'Only the workspace Admin can delete tasks in a shared workspace.' });
+    }
 
     await deleteWorkspaceTaskRecord(workspaceId, taskId);
     return res.json({ success: true });
@@ -706,6 +711,11 @@ router.post(
     const ws = await findWorkspaceById(workspaceId);
     if (!ws || !isActiveWorkspaceAccess(ws, actor)) {
       return res.status(403).json({ message: 'No active access to this workspace.' });
+    }
+    if (ws.type === 'shared' && !isWorkspaceAdmin(ws, actor)) {
+      return res
+        .status(403)
+        .json({ message: 'Only the workspace Admin can manage projects in a shared workspace.' });
     }
     const data = await getWorkspaceData(workspaceId);
     const cleanName = String(req.body?.name || '').trim();
@@ -733,6 +743,11 @@ router.delete(
     const ws = await findWorkspaceById(workspaceId);
     if (!ws || !isActiveWorkspaceAccess(ws, actor)) {
       return res.status(403).json({ message: 'No active access to this workspace.' });
+    }
+    if (ws.type === 'shared' && !isWorkspaceAdmin(ws, actor)) {
+      return res
+        .status(403)
+        .json({ message: 'Only the workspace Admin can manage projects in a shared workspace.' });
     }
     const { projectId, projectName } = req.body || {};
     const data = await getWorkspaceData(workspaceId);

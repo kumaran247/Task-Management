@@ -290,6 +290,8 @@ export const AuthProvider = ({ children }) => {
     try {
       const cleanEmail = (email || '').trim().toLowerCase();
 
+      let firebaseAttemptedRejection = false;
+
       // Try Firebase Email/Password authentication first when configured
       if (isFirebaseConfigured) {
         const fbResult = await signInWithEmailFirebase(cleanEmail, password);
@@ -300,9 +302,17 @@ export const AuthProvider = ({ children }) => {
         }
         if (
           fbResult.code !== 'auth/not-configured' &&
-          fbResult.code !== 'auth/operation-not-allowed'
+          fbResult.code !== 'auth/operation-not-allowed' &&
+          fbResult.code !== 'auth/user-not-found' &&
+          fbResult.code !== 'auth/invalid-credential'
         ) {
           return { success: false, error: fbResult.error || 'Invalid email or password' };
+        }
+        if (
+          fbResult.code === 'auth/user-not-found' ||
+          fbResult.code === 'auth/invalid-credential'
+        ) {
+          firebaseAttemptedRejection = true;
         }
       }
 
@@ -314,25 +324,22 @@ export const AuthProvider = ({ children }) => {
         response = await authAPI.login({ email: cleanEmail, password });
       } catch (apiErr) {
         if (apiErr.response) {
+          if (firebaseAttemptedRejection && apiErr.response.status >= 500) {
+            return { success: false, error: 'Invalid email or password' };
+          }
           return {
             success: false,
             error: apiErr.response.data?.message || 'Invalid email or password',
           };
         }
-        // Offline / static hosting fallback for email+password demo mode
-        const demoId = 'user-' + cleanEmail.replace(/[^a-z0-9]/g, '_');
-        const demoUser = {
-          id: demoId,
-          uid: demoId,
-          name: cleanEmail.split('@')[0] || 'User',
-          email: cleanEmail,
-          provider: 'local',
-          role: 'user',
+        if (firebaseAttemptedRejection) {
+          return { success: false, error: 'Invalid email or password' };
+        }
+        return {
+          success: false,
+          error:
+            'Unable to reach the authentication server. Please check your connection or try again in a few seconds.',
         };
-        const demoToken = 'taskflow-demo-jwt-' + demoId;
-        persistSession(demoUser, demoToken, 'local');
-        setUser(demoUser);
-        return { success: true };
       }
 
       if (response?.data?.token) {
@@ -389,20 +396,11 @@ export const AuthProvider = ({ children }) => {
             error: apiErr.response.data?.message || 'Registration failed',
           };
         }
-        // Offline / static hosting fallback for account registration
-        const demoId = 'user-' + cleanEmail.replace(/[^a-z0-9]/g, '_');
-        const demoUser = {
-          id: demoId,
-          uid: demoId,
-          name: cleanName,
-          email: cleanEmail,
-          provider: 'local',
-          role: 'user',
+        return {
+          success: false,
+          error:
+            'Unable to reach the registration server. Please wait a moment and try again.',
         };
-        const demoToken = 'taskflow-demo-jwt-' + demoId;
-        persistSession(demoUser, demoToken, 'local');
-        setUser(demoUser);
-        return { success: true };
       }
 
       if (response?.data?.token) {
@@ -561,6 +559,17 @@ export const AuthProvider = ({ children }) => {
     await sendFirebasePasswordReset(user.email);
   };
 
+  const sendPasswordResetByEmail = async (email) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      throw new Error('Please enter your email address above first.');
+    }
+    if (!isFirebaseConfigured) {
+      throw new Error('Password reset requires Firebase Authentication configuration.');
+    }
+    await sendFirebasePasswordReset(cleanEmail);
+  };
+
   const value = {
     user,
     preferences,
@@ -572,6 +581,7 @@ export const AuthProvider = ({ children }) => {
     updateProfileDetails,
     updatePreferences,
     requestPasswordReset,
+    sendPasswordResetByEmail,
     loading,
     authError,
     clearAuthError,

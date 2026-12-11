@@ -39,7 +39,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 45000,
 });
 
 // Dynamically attach fresh auth token or fail explicitly when production API URL is missing
@@ -57,8 +57,7 @@ api.interceptors.request.use(async (config) => {
   const isPublicEndpoint =
     config.url === '/health' ||
     config.url === '/auth/login' ||
-    config.url === '/auth/register' ||
-    config.url === '/auth/google';
+    config.url === '/auth/register';
 
   if (!isPublicEndpoint) {
     const token = await resolveAuthToken();
