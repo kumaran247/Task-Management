@@ -55,7 +55,7 @@ Instead of trusting browser clients with AI keys or static mock templates, TaskF
 ## ✨ Key Features
 
 - **🔐 Authentication & Account Isolation:**
-  - Email/Password registration & login via Firebase Authentication and/or Express MongoDB (`bcryptjs` + `HS256` JWT), plus static offline fallback when remote services are unreachable.
+  - Email/Password registration & login via Firebase Authentication and/or Express MongoDB (`bcryptjs` + `HS256` JWT), with Firebase password-reset email support.
   - Firebase Google Sign-In (`signInWithPopup` with `signInWithRedirect` fallback) and `ProtectedRoute` state keyed per user UID (`App.jsx`) so switching accounts isolates local caches completely.
 - **👥 Personal & Shared Workspaces with Role-Based Permissions:**
   - Create multiple private **Personal Workspaces** (`personal_{uid}`) and collaborative **Shared Workspaces** (`shared_*`).
@@ -160,9 +160,6 @@ Task-Management/
 │       └── deploy.yml                   # GitHub Actions workflow deploying frontend/dist to Pages
 ├── .gitignore                           # Excludes .env, node_modules, dist, coverage, backend/data
 ├── assets/
-│   ├── favicon.svg                      # Static app favicon for root GitHub Pages bundle
-│   ├── index.css                        # Prebuilt stylesheet for root GitHub Pages entry
-│   ├── index.js                         # Prebuilt React bundle for root GitHub Pages entry
 │   └── screenshots/                     # Real application UI screenshots (landing page first)
 │       ├── landing.png
 │       ├── dashboard.png
@@ -173,16 +170,18 @@ Task-Management/
 │       ├── ai-assistant.png
 │       └── profile-settings.png
 ├── backend/
-│   ├── config/db.js                     # Non-blocking MongoDB Mongoose connection
+│   ├── config/db.js                     # Non-blocking MongoDB Mongoose connection (with DNS SRV fallback)
 │   ├── controllers/
-│   │   ├── authController.js            # Register, login, Google auth, profile & preferences
-│   │   └── taskController.js            # Task CRUD, comments, ObjectId & enum validation guards
+│   │   ├── authController.js            # Register, login, verified Google auth, profile & preferences
+│   │   └── taskController.js            # Task CRUD, comments, ObjectId & regex-safe search guards
 │   ├── middleware/
 │   │   ├── authMiddleware.js            # Firebase RS256 ID token + backend HS256 JWT verification
 │   │   └── rateLimitMiddleware.js       # Per-user 15 req/min limiter for /api/ai
 │   ├── models/
 │   │   ├── Task.js                      # Mongoose Task schema with comments & activities
-│   │   └── User.js                      # Mongoose User schema with saved preferences
+│   │   ├── User.js                      # Mongoose User schema with saved preferences
+│   │   ├── UserProfile.js               # Mongoose extended profile & preferences store
+│   │   └── WorkspaceStore.js            # Mongoose shared workspace, invite, task & project models
 │   ├── routes/
 │   │   ├── aiRoutes.js                  # /api/ai/* endpoints
 │   │   ├── authRoutes.js                # /api/auth/* endpoints
@@ -190,10 +189,11 @@ Task-Management/
 │   │   └── workspaceRoutes.js           # /api/workspaces/* RBAC, invites & tasks endpoints
 │   ├── services/
 │   │   ├── geminiService.js             # Google GenAI SDK prompts, schemas & error mapping
-│   │   └── workspaceAuthService.js      # Workspace authorization & task context loader for AI
+│   │   ├── workspaceAuthService.js      # Workspace authorization & task context loader for AI
+│   │   └── workspaceStorage.js          # Dual MongoDB / JSON workspace persistence layer
 │   ├── .env.example                     # Backend environment variable template
 │   ├── package.json
-│   └── server.js                        # Express server entry point (port 5000)
+│   └── server.js                        # Express server entry point (port 5000 / Render PORT)
 ├── frontend/
 │   ├── public/favicon.svg
 │   ├── src/
@@ -229,11 +229,11 @@ Task-Management/
 │   ├── package.json
 │   ├── tailwind.config.js
 │   └── vite.config.js
-├── favicon.svg                          # Root favicon for GitHub Pages branch hosting
+├── favicon.svg                          # Root favicon asset
 ├── firestore.rules                      # Strict Firestore security rules
 ├── FIREBASE_SETUP.md                    # Firebase Auth, Firestore & GitHub Pages guide
-├── index.html                           # Root GitHub Pages entry point loading ./assets/*
 ├── LICENSE                              # MIT License
+├── render.yaml                          # Render Web Service deployment blueprint for backend/
 └── README.md
 ```
 
@@ -316,7 +316,7 @@ Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token o
 ### 🔑 Auth & Profile (`/api/auth`)
 - `POST /api/auth/register` — Register MongoDB user & issue JWT
 - `POST /api/auth/login` — Authenticate credentials & issue JWT
-- `POST /api/auth/google` — Sync/sign in user record
+- `POST /api/auth/google` *(Auth, Firebase ID Token)* — Verify Firebase ID token & issue backend JWT
 - `GET /api/auth/profile` *(Auth)* — Retrieve profile & user preferences
 - `PUT /api/auth/profile` *(Auth)* — Update `name`/`displayName` & `http(s)` `photoURL`
 - `PUT /api/auth/preferences` *(Auth)* — Persist `defaultWorkspaceId`, `dueAlertsEnabled`, `commentAlertsEnabled`
@@ -345,9 +345,9 @@ Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token o
 - `POST /api/workspaces/:workspaceId/tasks` *(Auth, Active Member)* — Create shared task (`assignedToUid`/`Name`/`Email`)
 - `PUT /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Active Member)* — Update shared task
 - `POST /api/workspaces/:workspaceId/tasks/:taskId/comments` *(Auth, Active Member)* — Post shared task comment
-- `DELETE /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Active Member)* — Delete shared task
-- `POST /api/workspaces/:workspaceId/projects` *(Auth, Active Member)* — Add project
-- `DELETE /api/workspaces/:workspaceId/projects` *(Auth, Active Member)* — Remove/hide project
+- `DELETE /api/workspaces/:workspaceId/tasks/:taskId` *(Auth, Admin)* — Delete shared task
+- `POST /api/workspaces/:workspaceId/projects` *(Auth, Admin)* — Add project
+- `DELETE /api/workspaces/:workspaceId/projects` *(Auth, Admin)* — Remove/hide project
 
 ### 🤖 Gemini AI (`/api/ai`)
 - `POST /api/ai/chat` *(Auth, 15/min, Workspace Scoped)*
@@ -361,8 +361,8 @@ Protected endpoints require `Authorization: Bearer <token>` (Firebase ID token o
 
 - **Secret Protection:** `.env`, `backend/data/`, `node_modules/`, and `frontend/dist/` are excluded via [`.gitignore`](./.gitignore); only placeholder `.env.example` templates are tracked.
 - **Deployment Status:**
-  - **Frontend:** [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) requires repository secrets `VITE_API_URL` (pointing to your public HTTPS backend) and `VITE_FIREBASE_*` to build and deploy `frontend/dist` to GitHub Pages.
-  - **Backend:** Deploy [`render.yaml`](./render.yaml) (or `backend/` directly on Render/Railway/Fly.io) with `MONGODB_URI` (MongoDB Atlas), `JWT_SECRET`, `GEMINI_API_KEY`, `FIREBASE_PROJECT_ID`, and `CORS_ORIGINS=https://kumaran247.github.io`.
+  - **Frontend (GitHub Pages):** Live at `https://kumaran247.github.io/Task-Management/` — built and deployed from `frontend/` (`frontend/dist`) via [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) using repository secrets `VITE_API_URL` and `VITE_FIREBASE_*`.
+  - **Backend (Render):** Hosted at `https://taskflow-ai-backend-vm0x.onrender.com` via [`render.yaml`](./render.yaml) (`rootDir: backend`, `healthCheckPath: /api/health`) connected to **MongoDB Atlas** and **Google Gemini (`GEMINI_API_KEY`)** with `CORS_ORIGINS=https://kumaran247.github.io`.
   - **Cloud Firestore:** [`firestore.rules`](./firestore.rules) enforces strict authentication/membership/role rules if Firestore is enabled on `task-management-8455c`; otherwise all personal/shared workspaces, tasks, comments, and profiles persist permanently in MongoDB via the backend API.
 - **QA & Testing Summary:**
   - **Isolated MongoDB CRUD (`12/12` PASS):** User registration/login, profile & preference persistence, filtered queries, comments, cross-user `404` isolation, invalid `ObjectId`/`enum` `400` validation, and AI grounding.

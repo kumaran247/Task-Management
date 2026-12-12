@@ -904,8 +904,6 @@ export const WorkspaceProvider = ({ children }) => {
     activeWorkspace?.localOnly,
     activeWorkspace?.backendOnly,
     activeWorkspace?.type,
-    activeWorkspace?.members,
-    activeWorkspace?.localMembers,
   ]);
 
   const currentMemberRecord = useMemo(() => {
